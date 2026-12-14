@@ -52,6 +52,27 @@
       ? '<div class="notice">Prashn wali file <code>js/questions.js</code> load nahi ho payi. Internet dekhiye ya page refresh kijiye.</div>'
       : '<div class="notice">Prashn load ho rahe hain…</div>';
   }
+  /* Naksha (real SVG map data) ab js/maps.js me hai — sirf Districts/States/Map page par load hota hai */
+  var MLOADED = false, MWANTED = false, MFAILED = false;
+  function ensureM() {
+    if (MLOADED) return true;
+    if (window.MAPS) { MLOADED = true; return true; }
+    if (!MWANTED) {
+      MWANTED = true;
+      var sc = document.createElement("script");
+      sc.src = "js/maps.js";
+      sc.onload = function () { MLOADED = true; route(); };
+      sc.onerror = function () { MFAILED = true; route(); };
+      document.body.appendChild(sc);
+    }
+    return false;
+  }
+  function mGate() {
+    if (ensureM()) return null;
+    return MFAILED
+      ? '<div class="notice">Map wali file <code>js/maps.js</code> load nahi ho payi. Internet dekhiye ya page refresh kijiye.</div>'
+      : '<div class="notice">Asli map load ho raha hai…</div>';
+  }
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
   var strip = function (h) { var t = document.createElement("div"); t.innerHTML = h; return t.textContent || ""; };
   var store = {
@@ -144,9 +165,12 @@
     return '<div class="grid">' + list.map(function (s) {
       var n = notesOf(s).length, q = qCount(s), sets = setCount(s);
       if (!n && !sets) return "";
+      var meta = sets
+        ? '<i>' + n + " notes</i><i>" + sets + " sets</i><i>" + q + " MCQ</i>"
+        : '<i>' + n + " notes</i><i>Quiz jald</i>";
       return '<a class="tile" href="#/subject/' + s.id + '">' + iconFor(s) + "<b>" + esc(s.name) + "</b>" +
         '<span class="hi">' + esc(s.hi) + "</span>" +
-        '<span class="meta"><i>' + n + " notes</i><i>" + sets + " sets</i><i>" + q + " MCQ</i></span></a>";
+        '<span class="meta">' + meta + "</span></a>";
     }).join("") + "</div>";
   }
   function bestPill(key) {
@@ -220,14 +244,14 @@
       '<p class="lead">Kisi bhi set par click karo — turant jawab ke sath practice hoti hai, score save rehta hai.</p>' +
       (g || allSets().map(function (x) {
         return '<div class="tile" style="margin-bottom:8px"><b>' + esc(x.t.title) + '</b><span class="hi">' + esc(x.s.name) + " · " + x.t.qs.length + " prashn</span>" +
-          '<div class="btnrow"><a class="btn ghost" href="#/practice/' + x.s.id + "/" + x.t.id + '">Practice</a><a class="btn" href="#/quiz/' + x.s.id + "/" + x.t.id + '">Quiz khelo</a></div></div>';
+          '<div class="btnrow"><a class="btn ghost" href="#/practice/' + x.s.id + "/" + x.t.id + '">Practice</a><a class="btn" href="#/quiz/' + x.s.id + "/" + x.t.id + '">Quiz khelo</a><a class="btn blue" href="#/test/' + x.s.id + "/" + x.t.id + '">CBT Test</a></div></div>';
       }).join(""));
   };
 
   P.quizzes = function () {
     var g = qGate();
     return crumb([["#/", "Home"], ["#/quizzes", "Quizzes"]]) + "<h1>Quizzes</h1>" +
-      '<p class="lead">Har quiz me 10 prashn, 30 second per question. Score phone me save hota hai.</p>' +
+      '<p class="lead">Har quiz me 10 prashn, 30 second per question. Score phone me save hota hai. <a class="btn blue" style="margin-left:8px;padding:6px 12px;font-size:13px" href="#/testseries">Testbook CBT Mode →</a></p>' +
       '<div class="grid">' + (g ? "" : D.subjects.filter(function (s) { return setCount(s); }).map(function (s) {
         return '<a class="tile" href="#/quiz/' + s.id + '">' + iconFor(s) + "<b>" + esc(s.name) + "</b>" +
           '<span class="meta"><i>' + qCount(s) + " MCQ</i><i>" + setCount(s) + " sets</i></span></a>";
@@ -299,10 +323,12 @@
     var s = subj(sid); if (!s) return notFound();
     var g = qGate(); if (g) return crumb([["#/", "Home"], ["#/quizzes", "Quizzes"], ["#/quiz/" + sid, s.name]]) + g;
     if (!tid) {
-      return crumb([["#/", "Home"], ["#/subject/" + sid, s.name], ["#/quiz/" + sid, "Quiz"]]) + "<h1>" + esc(s.name) + " — Quiz</h1>" +
+      var mx = Math.min(10, qCount(s));
+      return crumb([["#/", "Home"], ["#/subject/" + sid, s.name], ["#/quiz/" + sid, "Quiz"]]) + "<h1>" + esc(s.name) + " — Quiz &amp; CBT</h1>" +
+        '<div class="btnrow"><a class="btn blue" href="#/test/' + sid + '/mix">Full CBT Mock Test (' + qCount(s) + ' prashn)</a></div>' +
         '<div class="grid wide">' + s.sets.map(function (t) {
-          return '<a class="tile" href="#/quiz/' + sid + "/" + t.id + '"><b>' + esc(t.title) + "</b><span class=\"meta\"><i>" + t.qs.length + " prashn</i><i>" + examName(t.exam) + "</i></span></a>";
-        }).join("") + '<a class="tile" href="#/quiz/' + sid + '/mix"><b>Mixed Quiz</b><span class="meta"><i>' + qCount(s) + " prashn me se 10</i></span></a></div>";
+          return '<div class="tile"><b>' + esc(t.title) + '</b><span class="meta"><i>' + t.qs.length + " prashn</i><i>" + examName(t.exam) + '</i></span><div class="btnrow" style="margin:10px 0 0"><a class="btn" href="#/quiz/' + sid + "/" + t.id + '">Quick Quiz</a><a class="btn blue" href="#/test/' + sid + "/" + t.id + '">CBT Test</a></div></div>';
+        }).join("") + '<a class="tile" href="#/quiz/' + sid + '/mix"><b>Mixed Quiz</b><span class="meta"><i>' + mx + " prashn (" + qCount(s) + " me se)</i></span></a></div>";
     }
     var qs;
     if (tid === "mix") { qs = s.sets.reduce(function (a, t) { return a.concat(t.qs); }, []); }
@@ -313,9 +339,9 @@
     }
     Q = { key: sid + "/" + tid, name: s.name + " · " + (tid === "mix" ? "Mixed" : tid), qs: shuffle(qs).slice(0, 10), i: 0, score: 0, left: 30, timer: null };
     setTimeout(quizStart, 0);
-    return '<div class="quizhead"><div class="row"><div><b id="qtitle">' + esc(Q.name) + '</b></div><div>' +
+    return '<div class="quizhead"><div class="row"><div><b id="qtitle">' + esc(Q.name) + '</b></div><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' +
       '<span class="pill" id="qcount">1/' + Q.qs.length + '</span> <span class="pill" id="qtime">30s</span> ' + bestPill(Q.key) +
-      ' <a class="btn ghost" href="#/quizzes">Quit</a></div></div><div class="bar"><i id="qbar"></i></div></div><div id="qbody"></div>';
+      ' <a class="btn blue" style="padding:7px 12px;font-size:13px;line-height:1.2" href="#/test/' + esc(Q.key) + '">CBT Mode</a> <a class="btn ghost" style="padding:7px 12px;font-size:13px;line-height:1.2" href="#/quizzes">Quit</a></div></div><div class="bar"><i id="qbar"></i></div></div><div id="qbody"></div>';
   };
   function quizStart() {
     if (!Q) return;
@@ -383,61 +409,708 @@
     var e = null; D.exams.forEach(function (x) { if (x.id === id) e = x; });
     if (!e) return notFound();
     var g = qGate();
-    var html = crumb([["#/", "Home"], ["#/exams", "Exams"], ["#/exam/" + id, e.name]]) + "<h1>" + esc(e.name) + "</h1><p class=\"lead\">" + esc(e.hi) + "</p>";
-    if (g) return html + g;
+    var head = crumb([["#/", "Home"], ["#/exams", "Exams"], ["#/exam/" + id, e.name]]);
+    if (g) return head + "<h1>" + esc(e.name) + "</h1><p class=\"lead\">" + esc(e.hi) + "</p>" + g;
     var mine = allSets().filter(function (x) { return x.t.exam === id; });
     if (!mine.length) {
-      return html + '<div class="notice">Is exam ke liye abhi set Jude nahi gaye. <a href="#/questions">Saare MCQ sets</a> dekho, ya <code>js/questions.js</code> me set ke sath <code>exam: "' + id + '"</code> daal do — ye page apne aap bhar jayega.</div>';
+      return head + "<h1>" + esc(e.name) + "</h1><p class=\"lead\">" + esc(e.hi) + "</p>" +
+        '<div class="notice">Is exam ke liye abhi koi dedicated test set nahi juda hai. Tab tak aap <a href="#/testseries">Test Series</a> ya <a href="#/questions">Saare MCQ sets</a> me practice aur CBT mock test de sakte hain.</div>';
     }
-    return html + mine.map(function (x) {
-      return '<div class="tile" style="margin-bottom:8px"><b>' + esc(x.t.title) + '</b><span class="hi">' + esc(x.s.name) + " · " + x.t.qs.length + " prashn</span>" +
-        '<div class="btnrow"><a class="btn ghost" href="#/practice/' + x.s.id + "/" + x.t.id + '">Practice</a><a class="btn" href="#/quiz/' + x.s.id + "/" + x.t.id + '">Quiz</a></div></div>';
-    }).join("");
+    return renderTbHub({
+      crumb: head,
+      title: e.name + " Mock Test Series",
+      subtitle: e.hi,
+      examId: id
+    });
   };
   P.testseries = function () {
     var g = qGate();
-    return crumb([["#/", "Home"], ["#/testseries", "Test Series"]]) + "<h1>Test Series</h1>" +
-      '<p class="lead">Free test series — poore syllabus par timed quiz. Naya set add karne ke liye <code>js/questions.js</code> me <code>sets</code> daikhun.</p>' +
-      (g || '<div class="grid wide">' + allSets().map(function (x) {
-        return '<a class="tile" href="#/quiz/' + x.s.id + "/" + x.t.id + '"><b>' + esc(x.t.title) + '</b><span class="hi">' + esc(x.s.name) + "</span><span class=\"meta\"><i>" + x.t.qs.length + " prashn</i><i>" + examName(x.t.exam) + "</i></span></a>";
-      }).join("") + "</div>" +
-      "<h2>Subject-wise mixed quiz</h2><div class=\"grid\">" + D.subjects.filter(function (s) { return setCount(s); }).map(function (s) {
-        return '<a class="tile" href="#/quiz/' + s.id + '/mix">' + iconFor(s) + "<b>" + esc(s.name) + " Mixed</b><span class=\"meta\"><i>" + qCount(s) + " MCQ</i></span></a>";
-      }).join("") + "</div>");
+    var head = crumb([["#/", "Home"], ["#/testseries", "Test Series"]]);
+    if (g) return head + "<h1>Test Series</h1>" + g;
+    return renderTbHub({
+      crumb: head,
+      title: D.site.name + " Mock Test Series",
+      subtitle: "Free CBT mock tests — asli exam pattern, timer, question palette aur detailed analysis ke saath.",
+      examId: null
+    });
   };
+
+  /* ---------- Testbook-style Test Series Hub ---------- */
+  var TB = { mode: "mock", tab: "all", sub: "all" };
+  function getTestCats() {
+    if (D.testCats && D.testCats.length) return D.testCats;
+    return [
+      { id: "set", name: "Chapter / Set Tests" },
+      { id: "subject", name: "Subject Full Tests" },
+      { id: "exam", name: "Exam Mocks" }
+    ];
+  }
+  function buildTbItems(examId) {
+    var items = [];
+    var sets = allSets().filter(function (x) { return !examId || x.t.exam === examId; });
+    sets.forEach(function (x) {
+      var valid = x.t.qs.filter(function (q) { return q && q.q && String(q.q).trim(); });
+      if (!valid.length) return;
+      var isPyp = x.t.pyp === true || (x.t.pyp !== false && (/pyp|previous\s*year|pyq/i.test(x.t.title || "") || x.t.exam === "pyq"));
+      var key = x.s.id + "/" + x.t.id;
+      var syl = x.t.syllabus
+        ? String(x.t.syllabus).split(/[,\n]+/).map(function (z) { return z.trim(); }).filter(Boolean)
+        : (x.s.notes || []).map(function (n) { return n.title; });
+      items.push({
+        id: key, title: x.t.title, subId: x.s.id, subName: x.s.name,
+        examName: examName(x.t.exam), qCount: valid.length,
+        mins: x.t.mins > 0 ? x.t.mins : Math.max(5, valid.length),
+        key: key, href: "#/test/" + key, pyp: isPyp, cat: x.t.cat || "set",
+        notes: syl
+      });
+    });
+    if (!examId) {
+      D.subjects.filter(function (s) { return setCount(s); }).forEach(function (s) {
+        var qc = qCount(s);
+        if (!qc) return;
+        var key = s.id + "/mix";
+        items.push({
+          id: key, title: s.name + " — Full Subject Mock", subId: s.id, subName: s.name,
+          examName: "Subject Test", qCount: qc, mins: Math.max(5, qc),
+          key: key, href: "#/test/" + key, pyp: false, cat: "subject",
+          notes: (s.notes || []).map(function (n) { return n.title; })
+        });
+      });
+      D.exams.forEach(function (e) {
+        var mine = allSets().filter(function (x) { return x.t.exam === e.id; });
+        if (mine.length < 2) return;
+        var qc = mine.reduce(function (a, x) { return a + x.t.qs.length; }, 0);
+        var key = "exam/" + e.id;
+        items.push({
+          id: key, title: e.name + " — Full Exam Mock", subId: "exam", subName: e.name,
+          examName: e.name, qCount: qc, mins: Math.max(5, qc),
+          key: key, href: "#/test/" + key, pyp: false, cat: "exam",
+          notes: mine.map(function (x) { return x.t.title + " (" + x.t.qs.length + " Q)"; })
+        });
+      });
+    } else {
+      if (sets.length > 1) {
+        var qc = sets.reduce(function (a, x) { return a + x.t.qs.length; }, 0);
+        var key = "exam/" + examId;
+        items.push({
+          id: key, title: examName(examId) + " — Full Exam Mock", subId: "exam", subName: examName(examId),
+          examName: examName(examId), qCount: qc, mins: Math.max(5, qc),
+          key: key, href: "#/test/" + key, pyp: false, cat: "exam",
+          notes: sets.map(function (x) { return x.t.title + " (" + x.t.qs.length + " Q)"; })
+        });
+      }
+    }
+    return items;
+  }
+  function renderTbHub(opts) {
+    var items = buildTbItems(opts.examId);
+    setTimeout(function () { wireTbHub(items); }, 0);
+    return opts.crumb +
+      '<h1>' + esc(opts.title) + ' <span id="tbHeadCount" style="font-weight:700;color:#475569;font-size:21px">All Tests (' + items.filter(function (x) { return TB.mode === "pyp" ? x.pyp : !x.pyp; }).length + ")</span></h1>" +
+      '<p class="lead">' + esc(opts.subtitle) + "</p>" +
+      '<div class="tb-hub"><div class="tb-main" id="tbMain">' + tbMainHtml(items) + "</div>" + tbAsideHtml(items) + "</div>" +
+      '<div class="cbt-modal-bg" id="tbSylBg" hidden><div class="cbt-modal" role="dialog" aria-modal="true">' +
+        '<div class="cbt-modal-h"><h3 id="tbSylTitle">Syllabus</h3><button type="button" class="cbt-modal-x" id="tbSylClose">&times;</button></div>' +
+        '<div class="cbt-modal-b" id="tbSylBody"></div>' +
+        '<div class="cbt-modal-f"><button type="button" class="cbt-btn-save" id="tbSylOk">Close</button></div>' +
+      "</div></div>";
+  }
+  function tbMainHtml(items) {
+    var modeList = items.filter(function (x) { return TB.mode === "pyp" ? x.pyp : !x.pyp; });
+    var countBy = function (cat) {
+      if (cat === "all") return modeList.length;
+      if (cat === "attempted") return modeList.filter(function (x) { return !!store.get("best:test:" + x.key, null); }).length;
+      return modeList.filter(function (x) { return x.cat === cat; }).length;
+    };
+    var tabs = [["all", "All Tests"]];
+    getTestCats().forEach(function (tc) {
+      if (TB.mode === "mock" || countBy(tc.id) > 0) tabs.push([tc.id, tc.name]);
+    });
+    var known = {}; tabs.forEach(function (t) { known[t[0]] = 1; });
+    modeList.forEach(function (x) { if (!known[x.cat]) { known[x.cat] = 1; tabs.push([x.cat, x.cat]); } });
+    tabs.push(["attempted", "Attempted"]);
+    if (!tabs.some(function (t) { return t[0] === TB.tab; })) TB.tab = "all";
+
+    var tabList = modeList.filter(function (x) {
+      if (TB.tab === "all") return true;
+      if (TB.tab === "attempted") return !!store.get("best:test:" + x.key, null);
+      return x.cat === TB.tab;
+    });
+    var subsMap = {}, subs = [];
+    tabList.forEach(function (x) {
+      if (!subsMap[x.subId]) { subsMap[x.subId] = true; subs.push([x.subId, x.subName]); }
+    });
+    if (TB.sub !== "all" && !subsMap[TB.sub]) TB.sub = "all";
+    var finalList = tabList.filter(function (x) { return TB.sub === "all" || x.subId === TB.sub; });
+
+    var cards = finalList.length ? finalList.map(function (x) {
+      var b = store.get("best:test:" + x.key, null);
+      return '<div class="tb-card">' +
+        '<div class="tb-card-top">' +
+          '<div class="tb-card-info">' +
+            '<div class="tb-card-title"><span>' + esc(x.title) + '</span><span class="tb-free">FREE</span>' +
+              (b ? '<span class="tb-done">Best: ' + b.score + "/" + b.total + "</span>" : "") +
+            "</div>" +
+            '<div class="tb-meta-row">' +
+              "<span>&#10067; " + x.qCount + " Questions</span>" +
+              "<span>&#128221; " + x.qCount + " Marks</span>" +
+              "<span>&#9201; " + x.mins + " Mins</span>" +
+              "<span>&#127991; " + esc(x.subName) + "</span>" +
+            "</div>" +
+          "</div>" +
+          '<a class="tb-start' + (b ? " re" : "") + '" href="' + x.href + '">' + (b ? "Reattempt" : "Start Now") + "</a>" +
+        "</div>" +
+        '<div class="tb-card-foot">' +
+          '<div class="tb-card-links">' +
+            '<button type="button" class="tb-linkbtn tb-syl" data-id="' + esc(x.id) + '">Syllabus</button>' +
+            "<span>&#127760; Hindi, Hinglish</span>" +
+            '<span style="color:#94a3b8">' + esc(x.examName) + "</span>" +
+          "</div>" +
+          '<button type="button" class="tb-linkbtn tb-share" data-href="' + esc(x.href) + '" data-title="' + esc(x.title) + '">&#128279; Share</button>' +
+        "</div></div>";
+    }).join("") : '<div class="notice">' + (TB.mode === "pyp"
+      ? 'Abhi koi Previous Year Paper (PYP) tag nahi hua hai. Tab tak <button type="button" class="tb-linkbtn" id="tbGoMock">Mock Tests</button> try karein!'
+      : (TB.tab === "attempted" ? "Aapne abhi tak koi test attempt nahi kiya hai. Kisi bhi test par <b>Start Now</b> dabayein!" : "Is filter me koi test nahi mila.")) + "</div>";
+
+    return '<div class="tb-pills">' +
+        '<button type="button" class="tb-pill' + (TB.mode === "mock" ? " on" : "") + '" data-mode="mock">Mock Tests</button>' +
+        '<button type="button" class="tb-pill' + (TB.mode === "pyp" ? " on" : "") + '" data-mode="pyp">PYPs</button>' +
+      "</div>" +
+      '<div class="tb-tabs">' + tabs.map(function (t) {
+        return '<button type="button" class="tb-tab' + (TB.tab === t[0] ? " on" : "") + '" data-tab="' + t[0] + '">' + t[1] + " (" + countBy(t[0]) + ")</button>";
+      }).join("") + "</div>" +
+      (subs.length > 1 ? '<div class="tb-chips"><button type="button" class="tb-chip' + (TB.sub === "all" ? " on" : "") + '" data-sub="all">All</button>' +
+        subs.map(function (sb) { return '<button type="button" class="tb-chip' + (TB.sub === sb[0] ? " on" : "") + '" data-sub="' + esc(sb[0]) + '">' + esc(sb[1]) + "</button>"; }).join("") +
+      "</div>" : "") +
+      '<div class="tb-list">' + cards + "</div>";
+  }
+  function tbAsideHtml(items) {
+    var attempted = items.map(function (x) {
+      var b = store.get("best:test:" + x.key, null);
+      return b ? { x: x, b: b } : null;
+    }).filter(Boolean).slice(0, 5);
+    var attHtml = attempted.length ? attempted.map(function (r) {
+      return '<a class="tb-quicklink" href="' + r.x.href + '"><div>' + esc(r.x.title) + "<small>Score: " + r.b.score + "/" + r.b.total + "</small></div><span>&rsaquo;</span></a>";
+    }).join("") : '<p style="margin:0;font-size:13px;color:#64748b">Aapke diye hue tests aur unka Best Score yahan dikhega.</p>';
+
+    var examsQuick = D.exams.filter(function (e) {
+      return allSets().some(function (x) { return x.t.exam === e.id; });
+    }).slice(0, 4).map(function (e) {
+      var n = allSets().filter(function (x) { return x.t.exam === e.id; }).length;
+      return '<a class="tb-quicklink" href="#/exam/' + e.id + '"><div>' + esc(e.name) + "<small>" + n + " tests · Free</small></div><span>&rsaquo;</span></a>";
+    }).join("");
+
+    return '<aside class="tb-aside">' +
+      '<div class="tb-sidebox"><h3>Popular Exam Series</h3>' + examsQuick +
+        '<div style="margin-top:10px"><a class="btn ghost" style="width:100%;text-align:center;padding:8px" href="#/exams">View All ' + D.exams.length + " Exams</a></div>" +
+      "</div>" +
+      '<div class="tb-sidebox"><h3>Why Take this Test Series?</h3><div class="tb-why">' +
+        '<div class="tb-why-item"><span class="tb-why-ic">&#9201;</span><div><b>Asli CBT Exam Interface</b><br>Timer, Question Palette aur Mark for Review bilkul exam jaisa.</div></div>' +
+        '<div class="tb-why-item"><span class="tb-why-ic">&#128202;</span><div><b>Detailed Solution Analysis</b><br>Har prashn par laga samay, accuracy aur sahi vyakhya.</div></div>' +
+        '<div class="tb-why-item"><span class="tb-why-ic">&#128190;</span><div><b>Free &amp; Saved Progress</b><br>Saare tests free hain aur score browser me save rehta hai.</div></div>' +
+      "</div></div>" +
+      '<div class="tb-sidebox"><h3>Attempted Tests</h3>' + attHtml + "</div>" +
+    "</aside>";
+  }
+  function wireTbHub(items) {
+    var main = $("#tbMain");
+    if (!main) return;
+    var hc = $("#tbHeadCount");
+    if (hc) {
+      var mLen = items.filter(function (x) { return TB.mode === "pyp" ? x.pyp : !x.pyp; }).length;
+      hc.textContent = (TB.mode === "pyp" ? "PYPs (" : "All Tests (") + mLen + ")";
+    }
+    Array.prototype.forEach.call(main.querySelectorAll("[data-mode]"), function (b) {
+      b.onclick = function () { TB.mode = b.getAttribute("data-mode"); TB.sub = "all"; main.innerHTML = tbMainHtml(items); wireTbHub(items); };
+    });
+    Array.prototype.forEach.call(main.querySelectorAll("[data-tab]"), function (b) {
+      b.onclick = function () { TB.tab = b.getAttribute("data-tab"); TB.sub = "all"; main.innerHTML = tbMainHtml(items); wireTbHub(items); };
+    });
+    Array.prototype.forEach.call(main.querySelectorAll("[data-sub]"), function (b) {
+      b.onclick = function () { TB.sub = b.getAttribute("data-sub"); main.innerHTML = tbMainHtml(items); wireTbHub(items); };
+    });
+    var gm = $("#tbGoMock");
+    if (gm) gm.onclick = function () { TB.mode = "mock"; TB.tab = "all"; main.innerHTML = tbMainHtml(items); wireTbHub(items); };
+    Array.prototype.forEach.call(main.querySelectorAll(".tb-syl"), function (b) {
+      b.onclick = function () {
+        var id = b.getAttribute("data-id"), item = null;
+        items.forEach(function (x) { if (x.id === id) item = x; });
+        if (!item) return;
+        $("#tbSylTitle").textContent = "Syllabus — " + item.title;
+        $("#tbSylBody").innerHTML = "<p style='margin-top:0'><b>Subject:</b> " + esc(item.subName) + " · <b>Questions:</b> " + item.qCount + " · <b>Duration:</b> " + item.mins + " mins</p>" +
+          (item.notes.length ? "<b>Included Topics / Notes:</b><ul>" + item.notes.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul>" : "<p>Complete topic practice and exam-level MCQs with detailed explanations.</p>") +
+          '<p style="margin-bottom:0"><a class="btn blue" href="' + item.href + '">Start Test Now →</a></p>';
+        $("#tbSylBg").hidden = false;
+      };
+    });
+    Array.prototype.forEach.call(main.querySelectorAll(".tb-share"), function (b) {
+      b.onclick = function () {
+        var url = location.origin + location.pathname + b.getAttribute("data-href");
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).catch(function () { });
+        b.textContent = "✓ Link Copied!";
+        setTimeout(function () { b.innerHTML = "&#128279; Share"; }, 1800);
+      };
+    });
+    var bg = $("#tbSylBg");
+    if (bg) {
+      $("#tbSylClose").onclick = function () { bg.hidden = true; };
+      $("#tbSylOk").onclick = function () { bg.hidden = true; };
+      bg.onclick = function (e) { if (e.target === bg) bg.hidden = true; };
+    }
+  }
+
+  /* ---------- Testbook-style CBT test runner ---------- */
+  var CBT = null;
+  function cbtFmtHMS(sec) {
+    sec = Math.max(0, Math.floor(sec));
+    var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    return [h < 10 ? "0" + h : "" + h, m < 10 ? "0" + m : "" + m, s < 10 ? "0" + s : "" + s];
+  }
+  function cbtFmtMS(sec) {
+    sec = Math.max(0, Math.floor(sec));
+    var m = Math.floor(sec / 60), s = sec % 60;
+    return (m < 10 ? "0" + m : "" + m) + ":" + (s < 10 ? "0" + s : "" + s);
+  }
+  P.test = function (sid, tid) {
+    var g = qGate();
+    if (g) {
+      document.body.classList.remove("cbt-mode");
+      return crumb([["#/", "Home"], ["#/testseries", "Test Series"], ["#/testseries", "CBT Test"]]) + g;
+    }
+    var title = "", key = "", sections = [], qs = [];
+    var customMins = 0;
+    if (sid === "exam" && tid) {
+      var ex = null; D.exams.forEach(function (x) { if (x.id === tid) ex = x; });
+      if (!ex) return notFound();
+      var mine = allSets().filter(function (x) { return x.t.exam === tid; });
+      if (!mine.length) return notFound();
+      title = ex.name + " — Mock Test";
+      key = "exam/" + tid;
+      mine.forEach(function (x, si) {
+        var valid = x.t.qs.filter(function (q) { return q && q.q && String(q.q).trim(); });
+        if (!valid.length) return;
+        sections.push({ name: x.t.title, start: qs.length, count: valid.length });
+        valid.forEach(function (q) { qs.push({ q: q.q, o: q.o, a: q.a, x: q.x, secIdx: sections.length - 1 }); });
+      });
+    } else {
+      var s = subj(sid); if (!s) return notFound();
+      if (!tid || tid === "mix") {
+        var allQ = s.sets.reduce(function (a, t) { return a.concat(t.qs); }, []).filter(function (q) { return q && q.q && String(q.q).trim(); });
+        if (!allQ.length) return notFound();
+        title = s.name + " — Full CBT Test";
+        key = sid + "/mix";
+        sections.push({ name: s.name, start: 0, count: allQ.length });
+        allQ.forEach(function (q) { qs.push({ q: q.q, o: q.o, a: q.a, x: q.x, secIdx: 0 }); });
+      } else {
+        var set = null; s.sets.forEach(function (t) { if (t.id === tid) set = t; });
+        if (!set) return notFound();
+        var validSet = set.qs.filter(function (q) { return q && q.q && String(q.q).trim(); });
+        if (!validSet.length) return notFound();
+        title = set.title;
+        key = sid + "/" + tid;
+        if (set.mins > 0) customMins = set.mins;
+        sections.push({ name: "टेस्ट", start: 0, count: validSet.length });
+        validSet.forEach(function (q) { qs.push({ q: q.q, o: q.o, a: q.a, x: q.x, secIdx: 0 }); });
+      }
+    }
+    var totalSecs = customMins > 0 ? customMins * 60 : Math.max(300, qs.length * 60);
+    var status = qs.map(function (_, i) { return i === 0 ? "na" : "nv"; });
+    var ans = qs.map(function () { return -1; });
+    var qTime = qs.map(function () { return 0; });
+    CBT = {
+      key: key, title: title, sections: sections, qs: qs,
+      ans: ans, status: status, qTime: qTime, cur: 0,
+      totalSecs: totalSecs, leftSecs: totalSecs,
+      paused: false, lang: "hi", timer: null, submitted: false
+    };
+    document.body.classList.add("cbt-mode");
+    setTimeout(cbtInit, 0);
+    var user = store.get("user", null) || "Student";
+    var initial = esc(String(user).trim().charAt(0).toUpperCase() || "S");
+    var secTabs = sections.map(function (sc, idx) {
+      return '<button type="button" class="cbt-sec-tab' + (idx === 0 ? " on" : "") + '" data-sec="' + idx + '">' + esc(sc.name) + "</button>";
+    }).join("");
+    return '<div class="cbt-shell" id="cbtShell">' +
+      '<header class="cbt-top">' +
+        '<div class="cbt-brand">' +
+          '<a class="cbt-logo" href="#/testseries" title="Exit Test"><span class="cbt-logo-mark">ILE</span></a>' +
+          '<span class="cbt-title">' + esc(title) + "</span>" +
+        "</div>" +
+        '<div class="cbt-timer-wrap">' +
+          '<span id="cbtTimeLbl">Time Left</span>' +
+          '<span class="cbt-seg" id="cbtSeg"><b>00</b> : <b>00</b> : <b>00</b></span>' +
+        "</div>" +
+        '<div class="cbt-top-acts">' +
+          '<button type="button" class="cbt-top-btn cbt-mob-pal" id="cbtMobPal">☰ Palette</button>' +
+          '<button type="button" class="cbt-top-btn" id="cbtFsBtn">फुल स्क्रीन स्विच करें</button>' +
+          '<button type="button" class="cbt-top-btn" id="cbtPauseBtn">विराम</button>' +
+        "</div>" +
+      "</header>" +
+      '<div class="cbt-secbar"><span class="cbt-sec-lbl">SECTIONS</span>' + secTabs + "</div>" +
+      '<div class="cbt-workspace" id="cbtWork">' +
+        '<section class="cbt-left">' +
+          '<div class="cbt-qhead">' +
+            '<div class="cbt-qno" id="cbtQno">Question No. 1</div>' +
+            '<div class="cbt-qmeta">' +
+              '<span class="cbt-marks">Marks <span class="cbt-mpos">+1</span> <span class="cbt-mneg">-0</span></span>' +
+              '<span class="cbt-qtime">Time <b id="cbtQtime">00:00</b></span>' +
+              '<label class="cbt-lang">View in <select id="cbtLang"><option value="hi">Hindi / Hinglish</option><option value="en">English UI</option></select></label>' +
+              '<button type="button" class="cbt-report" id="cbtReportBtn">⚠ सूचित करें</button>' +
+            "</div>" +
+          "</div>" +
+          '<div class="cbt-qscroll" id="cbtQscroll"></div>' +
+          '<footer class="cbt-foot">' +
+            '<div class="cbt-foot-l">' +
+              '<button type="button" class="cbt-btn-soft" id="cbtMarkBtn">Mark for Review &amp; Next</button>' +
+              '<button type="button" class="cbt-btn-soft" id="cbtClearBtn">Clear Response</button>' +
+            "</div>" +
+            '<button type="button" class="cbt-btn-save" id="cbtSaveBtn">Save &amp; Next</button>' +
+          "</footer>" +
+        "</section>" +
+        '<button type="button" class="cbt-collapse-tab" id="cbtRailBtn" aria-label="Toggle question palette">&rsaquo;</button>' +
+        '<aside class="cbt-right" id="cbtRight">' +
+          '<div class="cbt-user"><span class="cbt-avatar">' + initial + '</span><span>' + esc(user) + '</span><button type="button" class="cbt-pal-x" id="cbtPalClose" aria-label="Close palette">&times;</button></div>' +
+          '<div class="cbt-legend" id="cbtLegend"></div>' +
+          '<div class="cbt-pal-head" id="cbtPalHead">SECTION : ' + esc(sections[0].name) + "</div>" +
+          '<div class="cbt-pal-grid" id="cbtPalGrid"></div>' +
+          '<div class="cbt-side-foot">' +
+            '<button type="button" class="cbt-btn-soft" id="cbtPaperBtn">Question Paper</button>' +
+            '<button type="button" class="cbt-btn-soft" id="cbtInstBtn">Instructions</button>' +
+            '<button type="button" class="cbt-submit-btn" id="cbtSubmitBtn">Submit Test</button>' +
+          "</div>" +
+        "</aside>" +
+      "</div>" +
+      '<div class="cbt-modal-bg" id="cbtModalBg" hidden><div class="cbt-modal" role="dialog" aria-modal="true">' +
+        '<div class="cbt-modal-h"><h3 id="cbtModalTitle"></h3><button type="button" class="cbt-modal-x" id="cbtModalClose">&times;</button></div>' +
+        '<div class="cbt-modal-b" id="cbtModalBody"></div>' +
+        '<div class="cbt-modal-f" id="cbtModalFoot"></div>' +
+      "</div></div>" +
+    "</div>";
+  };
+  function cbtInit() {
+    if (!CBT) return;
+    cbtRenderTimer();
+    cbtRenderQuestion();
+    cbtRenderPalette();
+    clearInterval(CBT.timer);
+    CBT.timer = setInterval(function () {
+      if (!CBT || CBT.submitted || CBT.paused) return;
+      if (!$("#cbtShell")) { clearInterval(CBT.timer); return; }
+      CBT.leftSecs--;
+      CBT.qTime[CBT.cur]++;
+      cbtRenderTimer();
+      var qt = $("#cbtQtime"); if (qt) qt.textContent = cbtFmtMS(CBT.qTime[CBT.cur]);
+      if (CBT.leftSecs <= 0) cbtFinish();
+    }, 1000);
+    $("#cbtSaveBtn").onclick = function () {
+      if (!CBT) return;
+      CBT.status[CBT.cur] = CBT.ans[CBT.cur] >= 0 ? "ans" : "na";
+      cbtGoto((CBT.cur + 1) % CBT.qs.length);
+    };
+    $("#cbtMarkBtn").onclick = function () {
+      if (!CBT) return;
+      CBT.status[CBT.cur] = CBT.ans[CBT.cur] >= 0 ? "ma" : "mrk";
+      cbtGoto((CBT.cur + 1) % CBT.qs.length);
+    };
+    $("#cbtClearBtn").onclick = function () {
+      if (!CBT) return;
+      CBT.ans[CBT.cur] = -1;
+      CBT.status[CBT.cur] = "na";
+      cbtRenderQuestion();
+      cbtRenderPalette();
+    };
+    $("#cbtRailBtn").onclick = function () {
+      var w = $("#cbtWork");
+      var col = w.classList.toggle("collapsed");
+      this.innerHTML = col ? "&lsaquo;" : "&rsaquo;";
+    };
+    $("#cbtMobPal").onclick = function () { $("#cbtRight").classList.toggle("mob-open"); };
+    $("#cbtPalClose").onclick = function () { $("#cbtRight").classList.remove("mob-open"); };
+    $("#cbtFsBtn").onclick = function () {
+      if (!document.fullscreenElement) {
+        if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () { });
+      } else {
+        if (document.exitFullscreen) document.exitFullscreen().catch(function () { });
+      }
+    };
+    $("#cbtPauseBtn").onclick = function () {
+      if (!CBT) return;
+      CBT.paused = true;
+      cbtOpenModal("Test Paused (विराम)", "<p>Aapka test abhi ruka hua hai. Timer pause kar diya gaya hai.</p>",
+        '<button type="button" class="cbt-btn-save" id="cbtResume">Resume Test</button>', false);
+      $("#cbtResume").onclick = function () { CBT.paused = false; cbtCloseModal(); };
+    };
+    $("#cbtLang").onchange = function () {
+      if (!CBT) return;
+      CBT.lang = this.value;
+      cbtApplyLang();
+      cbtRenderQuestion();
+    };
+    $("#cbtReportBtn").onclick = function () {
+      if (!CBT) return;
+      var qNum = CBT.cur + 1;
+      cbtOpenModal("Prashn Report Karein (Q" + qNum + ")",
+        '<p style="margin-top:0">Agar Question No. ' + qNum + ' me koi galti hai to reason chunein:</p>' +
+        '<label class="f">Samasya</label><select id="cbtRepType" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px"><option>Galat Prashn / Typo</option><option>Galat Option / Answer</option><option>Explanation me sudhar</option><option>Anya</option></select>' +
+        '<label class="f">Detail (optional)</label><textarea id="cbtRepNote" rows="3" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px" placeholder="Kya galat hai likhein..."></textarea>',
+        '<button type="button" class="cbt-btn-soft" id="cbtRepCancel">Cancel</button><button type="button" class="cbt-btn-save" id="cbtRepSend">Send Report</button>', true);
+      $("#cbtRepCancel").onclick = cbtCloseModal;
+      $("#cbtRepSend").onclick = function () {
+        var t = $("#cbtRepType").value, note = $("#cbtRepNote").value || "";
+        var body = "Test: " + CBT.title + "\nQuestion " + qNum + ": " + CBT.qs[CBT.cur].q + "\nIssue: " + t + "\nNote: " + note;
+        var a = document.createElement("a");
+        a.href = "mailto:" + MAIL + "?subject=" + encodeURIComponent("Question Report: " + CBT.title + " Q" + qNum) + "&body=" + encodeURIComponent(body);
+        a.click();
+        cbtCloseModal();
+      };
+    };
+    $("#cbtPaperBtn").onclick = function () {
+      if (!CBT) return;
+      var body = CBT.qs.map(function (q, i) {
+        return '<div style="padding:10px 0;border-bottom:1px solid #e2e8f0"><b>Q' + (i + 1) + ". " + esc(q.q) + "</b>" +
+          '<div style="margin-top:5px;color:#475569;font-size:13.5px">' +
+          q.o.map(function (o, oi) { return "<div>" + "ABCD"[oi] + ") " + esc(o) + "</div>"; }).join("") +
+          "</div></div>";
+      }).join("");
+      cbtOpenModal("Question Paper — " + esc(CBT.title), body, '<button type="button" class="cbt-btn-save" id="cbtOkM">Close</button>', true);
+      $("#cbtOkM").onclick = cbtCloseModal;
+    };
+    $("#cbtInstBtn").onclick = function () {
+      cbtOpenModal("Test Instructions (Nirdesh)",
+        '<ul style="padding-left:18px;margin:0">' +
+        "<li>Har sahi jawab par <b>+1 mark</b> milega; koi negative marking (<b>-0</b>) nahi hai.</li>" +
+        "<li><b>Save &amp; Next:</b> Chuna hua jawab save karke agle prashn par jata hai (Green).</li>" +
+        "<li><b>Mark for Review &amp; Next:</b> Prashn ko baad me dekhne ke liye mark karta hai (Purple).</li>" +
+        "<li><b>Clear Response:</b> Chuna hua option hatata hai.</li>" +
+        "<li>Right side ke Question Palette se kisi bhi number par seedha ja sakte hain.</li>" +
+        "</ul>",
+        '<button type="button" class="cbt-btn-save" id="cbtOkM">Samajh gaya</button>', true);
+      $("#cbtOkM").onclick = cbtCloseModal;
+    };
+    $("#cbtSubmitBtn").onclick = function () {
+      if (!CBT) return;
+      var c = cbtCounts();
+      cbtOpenModal("Submit Test?",
+        '<p style="margin-top:0">Kya aap test submit karna chahte hain?</p>' +
+        '<table class="tb"><tr><th>Status</th><th>Count</th></tr>' +
+        "<tr><td>Answered</td><td><b>" + c.ans + "</b></td></tr>" +
+        "<tr><td>Not Answered</td><td><b>" + c.na + "</b></td></tr>" +
+        "<tr><td>Marked for Review</td><td><b>" + c.mrk + "</b></td></tr>" +
+        "<tr><td>Marked &amp; Answered</td><td><b>" + c.ma + "</b></td></tr>" +
+        "<tr><td>Not Visited</td><td><b>" + c.nv + "</b></td></tr></table>",
+        '<button type="button" class="cbt-btn-soft" id="cbtSubNo">Wapas Test me</button><button type="button" class="cbt-btn-save" id="cbtSubYes">Yes, Submit Test</button>', true);
+      $("#cbtSubNo").onclick = cbtCloseModal;
+      $("#cbtSubYes").onclick = function () { cbtCloseModal(); cbtFinish(); };
+    };
+    Array.prototype.forEach.call(document.querySelectorAll(".cbt-sec-tab"), function (b) {
+      b.onclick = function () {
+        if (!CBT) return;
+        var si = +b.getAttribute("data-sec");
+        cbtGoto(CBT.sections[si].start);
+      };
+    });
+  }
+  function cbtApplyLang() {
+    var en = CBT.lang === "en";
+    $("#cbtTimeLbl").textContent = en ? "Time Left" : "Time Left";
+    $("#cbtPauseBtn").textContent = en ? "Pause" : "विराम";
+    $("#cbtFsBtn").textContent = en ? "Switch Full Screen" : "फुल स्क्रीन स्विच करें";
+    $("#cbtReportBtn").textContent = en ? "⚠ Report" : "⚠ सूचित करें";
+    $("#cbtMarkBtn").textContent = en ? "Mark for Review & Next" : "Mark for Review & Next";
+    $("#cbtClearBtn").textContent = en ? "Clear Response" : "Clear Response";
+    $("#cbtSaveBtn").textContent = en ? "Save & Next" : "Save & Next";
+  }
+  function cbtOpenModal(title, body, foot, canClose) {
+    $("#cbtModalTitle").textContent = title;
+    $("#cbtModalBody").innerHTML = body;
+    $("#cbtModalFoot").innerHTML = foot;
+    $("#cbtModalClose").style.display = canClose ? "block" : "none";
+    $("#cbtModalClose").onclick = cbtCloseModal;
+    $("#cbtModalBg").hidden = false;
+  }
+  function cbtCloseModal() { var m = $("#cbtModalBg"); if (m) m.hidden = true; }
+  function cbtRenderTimer() {
+    if (!CBT) return;
+    var parts = cbtFmtHMS(CBT.leftSecs);
+    var seg = $("#cbtSeg"); if (!seg) return;
+    seg.innerHTML = "<b>" + parts[0] + "</b> : <b>" + parts[1] + "</b> : <b>" + parts[2] + "</b>";
+    seg.classList.toggle("warn", CBT.leftSecs <= 60);
+  }
+  function cbtGoto(idx) {
+    if (!CBT) return;
+    CBT.cur = idx;
+    if (CBT.status[idx] === "nv") CBT.status[idx] = "na";
+    var si = CBT.qs[idx].secIdx;
+    Array.prototype.forEach.call(document.querySelectorAll(".cbt-sec-tab"), function (b) {
+      b.classList.toggle("on", +b.getAttribute("data-sec") === si);
+    });
+    var ph = $("#cbtPalHead"); if (ph) ph.textContent = "SECTION : " + CBT.sections[si].name;
+    var r = $("#cbtRight"); if (r) r.classList.remove("mob-open");
+    cbtRenderQuestion();
+    cbtRenderPalette();
+  }
+  function cbtRenderQuestion() {
+    if (!CBT) return;
+    var q = CBT.qs[CBT.cur], sel = CBT.ans[CBT.cur];
+    var en = CBT.lang === "en";
+    $("#cbtQno").textContent = (en ? "Question No. " : "Question No. ") + (CBT.cur + 1);
+    $("#cbtQtime").textContent = cbtFmtMS(CBT.qTime[CBT.cur]);
+    var box = $("#cbtQscroll");
+    box.innerHTML = '<div class="cbt-qtext">' + esc(q.q) + "</div>" +
+      '<div class="cbt-opts">' + q.o.map(function (o, i) {
+        return '<label class="cbt-opt' + (sel === i ? " sel" : "") + '">' +
+          '<input type="radio" name="cbtopt" value="' + i + '"' + (sel === i ? " checked" : "") + ">" +
+          "<span>" + esc(o) + "</span></label>";
+      }).join("") + "</div>";
+    Array.prototype.forEach.call(box.querySelectorAll('input[name="cbtopt"]'), function (inp) {
+      inp.onchange = function () {
+        CBT.ans[CBT.cur] = +inp.value;
+        Array.prototype.forEach.call(box.querySelectorAll(".cbt-opt"), function (lb) {
+          lb.classList.toggle("sel", lb.querySelector("input").checked);
+        });
+      };
+    });
+  }
+  function cbtCounts() {
+    var c = { ans: 0, na: 0, mrk: 0, ma: 0, nv: 0 };
+    CBT.status.forEach(function (st) { c[st]++; });
+    return c;
+  }
+  function cbtRenderPalette() {
+    if (!CBT) return;
+    var c = cbtCounts();
+    $("#cbtLegend").innerHTML =
+      '<div class="cbt-leg-item"><span class="cbt-badge st-ans">' + c.ans + "</span> Answered</div>" +
+      '<div class="cbt-leg-item"><span class="cbt-badge st-mrk">' + c.mrk + "</span> Marked</div>" +
+      '<div class="cbt-leg-item"><span class="cbt-badge st-nv">' + c.nv + "</span> Not Visited</div>" +
+      '<div class="cbt-leg-item"><span class="cbt-badge st-na">' + c.na + "</span> Not Answered</div>" +
+      '<div class="cbt-leg-item full"><span class="cbt-badge st-ma">' + c.ma + "</span> Marked and answered</div>";
+    var si = CBT.qs[CBT.cur].secIdx, sc = CBT.sections[si], html = "";
+    for (var i = sc.start; i < sc.start + sc.count; i++) {
+      html += '<button type="button" class="cbt-pbtn st-' + CBT.status[i] + (i === CBT.cur ? " cur" : "") + '" data-qi="' + i + '">' + (i + 1) + "</button>";
+    }
+    var grid = $("#cbtPalGrid");
+    grid.innerHTML = html;
+    Array.prototype.forEach.call(grid.querySelectorAll(".cbt-pbtn"), function (b) {
+      b.onclick = function () { cbtGoto(+b.getAttribute("data-qi")); };
+    });
+  }
+  function cbtFinish() {
+    if (!CBT || CBT.submitted) return;
+    CBT.submitted = true;
+    clearInterval(CBT.timer);
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () { });
+    var total = CBT.qs.length, ok = 0, wrong = 0, skip = 0;
+    CBT.qs.forEach(function (q, i) {
+      var u = CBT.ans[i];
+      if (u < 0) skip++;
+      else if (u === q.a) ok++;
+      else wrong++;
+    });
+    var used = CBT.totalSecs - Math.max(0, CBT.leftSecs);
+    var acc = (ok + wrong) ? Math.round(ok / (ok + wrong) * 100) : 0;
+    var best = store.get("best:test:" + CBT.key, null);
+    if (!best || ok / total > best.score / best.total) store.set("best:test:" + CBT.key, { score: ok, total: total });
+    var resKey = CBT.key, title = CBT.title, qs = CBT.qs.slice(), ans = CBT.ans.slice(), qTime = CBT.qTime.slice();
+    CBT = null;
+    document.body.classList.remove("cbt-mode");
+    var solHtml = function (filter) {
+      return qs.map(function (q, i) {
+        var u = ans[i], st = u < 0 ? "skip" : (u === q.a ? "ok" : "bad");
+        if (filter !== "all" && filter !== st) return "";
+        var badge = st === "ok" ? '<span class="cbt-tag ok">Sahi (+1)</span>'
+          : st === "bad" ? '<span class="cbt-tag bad">Galat (0)</span>'
+          : '<span class="cbt-tag skip">Chhoda (0)</span>';
+        return '<div class="cbt-sol"><div class="cbt-sol-h"><b>Q' + (i + 1) + " · Time: " + cbtFmtMS(qTime[i]) + "</b>" + badge + "</div>" +
+          '<div style="font-weight:700;margin-bottom:8px">' + esc(q.q) + "</div>" +
+          q.o.map(function (o, oi) {
+            var cls = oi === q.a ? "opt right" : (oi === u && u !== q.a ? "opt wrong" : "opt");
+            return '<div class="' + cls + '" style="cursor:default">' + "ABCD"[oi] + ". " + esc(o) + "</div>";
+          }).join("") +
+          (q.x ? '<div class="explain">' + esc(q.x) + "</div>" : "") + "</div>";
+      }).join("") || '<div class="notice">Is category me koi prashn nahi hai.</div>';
+    };
+    page.innerHTML = '<div class="cbt-res-wrap">' +
+      crumb([["#/", "Home"], ["#/testseries", "Test Series"], ["#/test/" + resKey, "Result"]]) +
+      "<h1>" + esc(title) + " — Result &amp; Analysis</h1>" +
+      '<div class="cbt-res-cards">' +
+        '<div class="cbt-res-card"><b>' + ok + "/" + total + "</b><span>Score</span></div>" +
+        '<div class="cbt-res-card"><b style="color:#1c8a4a">' + ok + "</b><span>Correct</span></div>" +
+        '<div class="cbt-res-card"><b style="color:#c62828">' + wrong + "</b><span>Wrong</span></div>" +
+        '<div class="cbt-res-card"><b>' + skip + "</b><span>Unattempted</span></div>" +
+        '<div class="cbt-res-card"><b>' + acc + "%</b><span>Accuracy</span></div>" +
+        '<div class="cbt-res-card"><b>' + cbtFmtMS(used) + "</b><span>Time Taken</span></div>" +
+      "</div>" +
+      '<div class="btnrow"><button class="btn blue" id="cbtRetry">Dobara Test Do</button><a class="btn" href="#/testseries">Saari Test Series</a><a class="btn ghost" href="#/">Home</a></div>' +
+      "<h2>Detailed Solutions</h2>" +
+      '<div class="optbar" id="cbtSolTabs">' +
+        '<button type="button" class="chip on" data-f="all">Sab (' + total + ")</button>" +
+        '<button type="button" class="chip" data-f="ok">Sahi (' + ok + ")</button>" +
+        '<button type="button" class="chip" data-f="bad">Galat (' + wrong + ")</button>" +
+        '<button type="button" class="chip" data-f="skip">Chhode (' + skip + ")</button>" +
+      "</div>" +
+      '<div id="cbtSolList">' + solHtml("all") + "</div></div>";
+    $("#cbtRetry").onclick = function () { location.hash = "#/test/" + resKey; route(); };
+    Array.prototype.forEach.call(document.querySelectorAll("#cbtSolTabs .chip"), function (ch) {
+      ch.onclick = function () {
+        Array.prototype.forEach.call(document.querySelectorAll("#cbtSolTabs .chip"), function (x) { x.classList.remove("on"); });
+        ch.classList.add("on");
+        $("#cbtSolList").innerHTML = solHtml(ch.getAttribute("data-f"));
+      };
+    });
+    window.scrollTo(0, 0);
+  }
 
   /* ---------- districts ---------- */
   P.districts = function () {
     var byDiv = {};
     D.districts.forEach(function (d) { (byDiv[d.div] = byDiv[d.div] || []).push(d); });
+    var g = mGate();
     return crumb([["#/", "Home"], ["#/districts", "Districts"]]) + "<h1>Rajasthan — " + D.districts.length + " Jile, " + Object.keys(byDiv).length + " Division</h1>" +
-      '<p class="lead">Sarkari list ke anusaar 2025 ke baad 41 jile aur 7 divisions hain. Purani kitabo me 33 likha milega — wo ab purana ho gaya.</p>' +
-      '<div class="btnrow"><a class="btn" href="#/tool/map">Map practice khelo</a><a class="btn ghost" href="#/raj-ca-tricks">Tricks dekho</a></div>' +
-      mapSvg(null) +
+      '<p class="lead">Sarkari list ke anusaar 2025 ke baad 41 jile aur 7 divisions hain. Neeche asli nakshe par kisi bhi jile ko touch/click karein ya Map Drill khelein.</p>' +
+      '<div class="btnrow"><a class="btn" href="#/tool/map">India &amp; All States Map</a><a class="btn ghost" href="#/raj-ca-tricks">Tricks dekho</a></div>' +
+      (g || mapStudio("rajasthan")) +
       "<h2>Division-wise</h2>" + Object.keys(byDiv).sort().map(function (k) {
         return '<div class="table-scroll"><table class="tb"><tr><th>' + esc(k) + " division (" + byDiv[k].length + ")</th><th>Headquarters</th></tr>" +
           byDiv[k].map(function (d) { return "<tr><td>" + esc(d.n) + " — " + esc(d.hi) + "</td><td>" + esc(d.hq) + "</td></tr>"; }).join("") + "</table></div>";
       }).join("");
   };
-  function mapSvg(target) {
-    var W = 420, H = 340;
-    var cells = D.districts.map(function (d, i) {
-      var x = 8 + d.x * 46, y = 8 + d.y * 40;
-      return '<rect class="dcell" data-i="' + i + '" x="' + x + '" y="' + y + '" width="44" height="38" rx="6"></rect>' +
-        '<text class="dlabel" x="' + (x + 22) + '" y="' + (y + 23) + '">' + esc(d.n.length > 9 ? d.n.slice(0, 8) + "…" : d.n) + "</text>";
-    }).join("");
-    return '<div class="mapwrap"><div class="mapbox"><svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Rajasthan districts schematic map">' + cells + "</svg>" +
-      '<p style="font-size:12px;color:#5c6b7a;margin:6px 0 0">Schematic map — sirf approximate position, exact boundary ke liye survey map dekhein.</p></div>' +
-      '<div class="tool" id="mapgame"><h3 style="margin-top:0">Map Drill</h3><p id="mapask" style="font-size:15px">Neeche button dabao — jila naam aayega, map par us par click karo.</p>' +
-      '<div class="btnrow"><button class="btn" id="mapstart">Shuru karo</button><span class="pill" id="mapscore">0/0</span></div></div></div>';
+  var MAP_UI = { mode: "rajasthan", state: "Rajasthan", labels: true };
+  function mapStudio(forceMode) {
+    if (forceMode) MAP_UI.mode = forceMode;
+    return '<div class="mapwrap" id="mapStudio"><div class="mapbox">' +
+      '<div class="mapbar">' +
+        '<div class="mapbar-l">' +
+          '<button type="button" class="chip' + (MAP_UI.mode === "rajasthan" ? " on" : "") + '" data-mmode="rajasthan">Rajasthan (41 Jile)</button>' +
+          '<button type="button" class="chip' + (MAP_UI.mode === "india" ? " on" : "") + '" data-mmode="india">India (Rajya &amp; UT)</button>' +
+          '<button type="button" class="chip' + (MAP_UI.mode === "state" ? " on" : "") + '" data-mmode="state">Rajya ke Jile</button>' +
+          '<select id="mapStateSel"' + (MAP_UI.mode === "state" ? "" : " hidden") + '></select>' +
+        "</div>" +
+        '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
+          '<label style="font-size:12.5px;font-weight:700;color:var(--muted);display:inline-flex;align-items:center;gap:4px;cursor:pointer"><input type="checkbox" id="mapLblChk" checked> Naam</label>' +
+          '<span class="maptip" id="mapTip">Nakshe par kisi hisse ko touch karein</span>' +
+        "</div>" +
+      "</div>" +
+      '<div id="mapSvgHost"></div>' +
+      '<p style="font-size:12px;color:#5c6b7a;margin:8px 0 0">Asli geographical SVG map — touch/hover se naam dekhein, ya right side me Map Drill khelein.</p>' +
+    '</div>' +
+    '<div class="tool" id="mapgame">' +
+      '<h3 style="margin-top:0" id="mapSideTitle">Map Explorer &amp; Drill</h3>' +
+      '<p id="mapask" style="font-size:15px">Kisi bhi rajya/jile par click karke uski jankari dekhein, ya <b>Shuru karo</b> dabakar quiz khelein.</p>' +
+      '<div id="mapInfoBox" style="margin-bottom:10px"></div>' +
+      '<div class="btnrow"><button class="btn" id="mapstart">Shuru karo</button><span class="pill" id="mapscore">0/0</span></div>' +
+    "</div></div>";
   }
 
   /* ---------- states ---------- */
   P.states = function () {
     var reg = {};
     D.states.forEach(function (s) { (reg[s.region] = reg[s.region] || []).push(s); });
+    var g = mGate();
     return crumb([["#/", "Home"], ["#/states", "States"]]) + "<h1>Bharat — " + D.states.filter(function (s) { return s.region !== "UT"; }).length + " Rajya + " +
       D.states.filter(function (s) { return s.region === "UT"; }).length + " Kendrashit Kshetra</h1>" +
+      '<p class="lead">Nakshe par kisi bhi rajya ko touch/click karein — uski rajdhani aur uske jilon ka naksha bhi yahin khul jayega.</p>' +
+      (g || mapStudio("india")) +
       Object.keys(reg).map(function (k) {
         return "<h2>" + esc(k) + "</h2><div class=\"grid\">" + reg[k].map(function (s) {
           return '<div class="tile"><b>' + esc(s.n) + '</b><span class="hi">' + esc(s.hi) + '</span><span class="meta"><i>' + esc(s.cap) + "</i></span></div>";
@@ -494,7 +1167,10 @@
     if (id === "flash") return head + toolFlash("india");
     if (id === "flashraj") return head + toolFlash("rajasthan");
     if (id === "alphabet") return head + toolAlphabet();
-    if (id === "map") return head + '<div class="table-scroll">' + mapSvg() + "</div>";
+    if (id === "map") {
+      var mg = mGate();
+      return head + (mg || mapStudio("india"));
+    }
     if (id === "crossword") return head + toolCross();
     if (id === "jokes") return head + toolJokes();
     return notFound();
@@ -684,11 +1360,17 @@
     var p = h.split("/").filter(Boolean);
     var out;
     stopTimers();
+    if (p[0] !== "test") {
+      document.body.classList.remove("cbt-mode");
+      if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () { });
+      CBT = null;
+    }
     if (!p.length) out = P.home();
     else if (p[0] === "notes") out = P.notes();
     else if (p[0] === "questions") out = P.questions();
     else if (p[0] === "quizzes") out = P.quizzes();
     else if (p[0] === "testseries") out = P.testseries();
+    else if (p[0] === "test") out = P.test(p[1], p[2]);
     else if (p[0] === "subject") out = P.subject(p[1]);
     else if (p[0] === "note") out = P.note(p[1]);
     else if (p[0] === "practice") out = P.practice(p[1], p[2]);
@@ -727,7 +1409,7 @@
     window.scrollTo(0, 0);
   }
   var timers = [];
-  function stopTimers() { timers.forEach(clearInterval); timers = []; if (Q) { clearInterval(Q.timer); } }
+  function stopTimers() { timers.forEach(clearInterval); timers = []; if (Q) { clearInterval(Q.timer); } if (CBT) { clearInterval(CBT.timer); } }
 
   /* ---------- page wiring ---------- */
   function reduceMotion() { return window.matchMedia && matchMedia("(prefers-reduced-motion:reduce)").matches; }
@@ -764,7 +1446,7 @@
     requestAnimationFrame(function () { el.classList.add("flip"); });
   }
   function wire(p) {
-    if (p[0] === "districts" || (p[0] === "tool" && p[1] === "map")) wireMap();
+    if (p[0] === "districts" || p[0] === "states" || (p[0] === "tool" && p[1] === "map")) wireMap();
     if (p[0] === "tool") wireTool(p[1]);
     if (p[0] === "contact") wireContact();
     if (p[0] === "login") wireLogin();
@@ -772,25 +1454,156 @@
     if (!t && Q) { /* left quiz page */ Q = null; }
   }
   function wireMap() {
-    var ask = $("#mapask"), score = $("#mapscore"), start = $("#mapstart");
-    if (!start) return;
-    var target = -1, right = 0, total = 0;
-    start.onclick = function () { next(); };
-    function next() {
-      target = Math.floor(Math.random() * D.districts.length);
-      ask.innerHTML = "Kahan hai: <b>" + esc(D.districts[target].n) + "</b> <span style='color:#5c6b7a'>(" + esc(D.districts[target].hi) + ")</span>";
+    var studio = $("#mapStudio");
+    if (!studio || !window.MAPS) return;
+    var M = window.MAPS;
+    var host = $("#mapSvgHost"), tip = $("#mapTip"), ask = $("#mapask"), infoBox = $("#mapInfoBox"),
+        score = $("#mapscore"), start = $("#mapstart"), sel = $("#mapStateSel"), lblChk = $("#mapLblChk");
+    var stateNames = Object.keys(M.states.byState).concat(["Rajasthan"]).sort();
+    sel.innerHTML = stateNames.map(function (sn) {
+      return '<option value="' + esc(sn) + '"' + (sn === MAP_UI.state ? " selected" : "") + ">" + esc(sn) + "</option>";
+    }).join("");
+
+    var target = -1, right = 0, total = 0, drilling = false, items = [];
+    var divColors = {};
+    var divList = [];
+    D.districts.forEach(function (d) { if (divList.indexOf(d.div) < 0) divList.push(d.div); });
+    divList.sort().forEach(function (dv, idx) { divColors[dv] = "c" + (idx % 7); });
+
+    function activeData() {
+      if (MAP_UI.mode === "india") {
+        var stLookup = {}; D.states.forEach(function (s) { stLookup[s.n] = s; });
+        return {
+          w: M.india.w, h: M.india.h,
+          list: M.india.items.map(function (it) {
+            var meta = stLookup[it.n] || {};
+            return { n: it.n, hi: meta.hi || "", sub: meta.cap ? "Capital: " + meta.cap + " (" + (meta.region || "") + ")" : "", d: it.d, x: it.x, y: it.y, cls: "c" + (Math.abs(it.x + it.y) % 7), isState: true };
+          })
+        };
+      }
+      if (MAP_UI.mode === "rajasthan" || (MAP_UI.mode === "state" && MAP_UI.state === "Rajasthan")) {
+        var dLookup = {}; D.districts.forEach(function (d) { dLookup[d.n] = d; });
+        return {
+          w: M.rajasthan.w, h: M.rajasthan.h,
+          list: M.rajasthan.items.map(function (it) {
+            var meta = dLookup[it.n] || {};
+            return { n: it.n, hi: meta.hi || "", sub: "HQ: " + (meta.hq || it.n) + " · " + (meta.div || "") + " division", d: it.d, x: it.x, y: it.y, cls: divColors[meta.div] || "c0" };
+          })
+        };
+      }
+      var arr = M.states.byState[MAP_UI.state] || [];
+      return {
+        w: M.states.w, h: M.states.h,
+        list: arr.map(function (it, idx) {
+          return { n: it.n, hi: "", sub: MAP_UI.state + " district", d: it.d, x: it.x, y: it.y, cls: "c" + (idx % 7) };
+        })
+      };
     }
-    Array.prototype.forEach.call(document.querySelectorAll(".dcell"), function (c) {
-      c.onclick = function () {
-        if (target < 0) { ask.textContent = "Pehle Shuru karo dabao."; return; }
-        var i = +c.getAttribute("data-i"); total++;
-        document.querySelectorAll(".dcell").forEach(function (x) { x.classList.remove("hit", "miss"); });
-        if (i === target) { c.classList.add("hit"); right++; ask.innerHTML = "<b>Sahi! " + esc(D.districts[i].n) + " — " + esc(D.districts[i].hq) + " (" + esc(D.districts[i].div) + ")</b>"; }
-        else { c.classList.add("miss"); document.querySelectorAll(".dcell")[target].classList.add("hit"); ask.innerHTML = "Galat — ye <b>" + esc(D.districts[i].n) + "</b> tha. Sahi: <b>" + esc(D.districts[target].n) + "</b>"; }
-        score.textContent = right + "/" + total;
-        setTimeout(next, 1100);
+
+    function drawMap() {
+      var data = activeData();
+      items = data.list;
+      target = -1; drilling = false;
+      start.textContent = "Shuru karo";
+      ask.innerHTML = "Nakshe par kisi bhi jagah click karein, ya <b>Shuru karo</b> dabakar Map Drill khelein.";
+      infoBox.innerHTML = "";
+      tip.textContent = MAP_UI.mode === "india" ? "Bharat — " + items.length + " Rajya & UT"
+        : (MAP_UI.mode === "rajasthan" || MAP_UI.state === "Rajasthan") ? "Rajasthan — 41 Jile"
+        : MAP_UI.state + " — " + items.length + " Jile";
+
+      var paths = items.map(function (it, i) {
+        return '<path class="mpath ' + it.cls + '" data-i="' + i + '" d="' + it.d + '"><title>' + esc(it.n + (it.hi ? " (" + it.hi + ")" : "") + (it.sub ? " — " + it.sub : "")) + "</title></path>";
+      }).join("");
+      var labels = items.map(function (it) {
+        var shortN = it.n.length > 12 ? it.n.slice(0, 10) + "…" : it.n;
+        return '<text class="mlabel" x="' + it.x + '" y="' + it.y + '">' + esc(shortN) + "</text>";
+      }).join("");
+      host.innerHTML = '<svg viewBox="0 0 ' + data.w + " " + data.h + '" class="' + (MAP_UI.labels ? "" : "map-hide-lbl") + '" role="img" aria-label="Interactive geographic map">' + paths + labels + "</svg>";
+      sel.hidden = MAP_UI.mode !== "state";
+      Array.prototype.forEach.call(studio.querySelectorAll("[data-mmode]"), function (b) {
+        b.classList.toggle("on", b.getAttribute("data-mmode") === MAP_UI.mode);
+      });
+      wirePaths();
+    }
+
+    function nextDrill() {
+      if (!items.length) return;
+      target = Math.floor(Math.random() * items.length);
+      var t = items[target];
+      ask.innerHTML = "Nakshe par dhundhein: <b>" + esc(t.n) + "</b>" + (t.hi ? " <span style='color:#5c6b7a'>(" + esc(t.hi) + ")</span>" : "");
+      infoBox.innerHTML = "";
+    }
+
+    function wirePaths() {
+      Array.prototype.forEach.call(host.querySelectorAll(".mpath"), function (el) {
+        el.onmouseenter = function () {
+          var it = items[+el.getAttribute("data-i")];
+          if (it) tip.textContent = drilling ? "Click karke jawab chunein" : (it.n + (it.hi ? " (" + it.hi + ")" : ""));
+        };
+        el.onclick = function () {
+          var i = +el.getAttribute("data-i"), it = items[i];
+          if (!it) return;
+          if (!drilling) {
+            Array.prototype.forEach.call(host.querySelectorAll(".mpath"), function (x) { x.classList.remove("active", "hit", "miss"); });
+            el.classList.add("active");
+            tip.textContent = it.n + (it.hi ? " (" + it.hi + ")" : "");
+            ask.innerHTML = "<b>" + esc(it.n) + "</b>" + (it.hi ? " — " + esc(it.hi) : "");
+            infoBox.innerHTML = (it.sub ? '<div class="notice" style="margin:8px 0">' + esc(it.sub) + "</div>" : "") +
+              (it.isState ? '<button type="button" class="btn blue" id="openStDist" style="padding:8px 13px;font-size:13px">' + esc(it.n) + " ke Jile dekho →</button>" : "");
+            var ob = $("#openStDist");
+            if (ob) ob.onclick = function () {
+              MAP_UI.mode = it.n === "Rajasthan" ? "rajasthan" : "state";
+              MAP_UI.state = it.n;
+              sel.value = it.n;
+              drawMap();
+            };
+            return;
+          }
+          total++;
+          Array.prototype.forEach.call(host.querySelectorAll(".mpath"), function (x) { x.classList.remove("hit", "miss", "active"); });
+          if (i === target) {
+            el.classList.add("hit");
+            right++;
+            ask.innerHTML = "<b>Sahi! " + esc(it.n) + "</b>" + (it.sub ? " — " + esc(it.sub) : "");
+          } else {
+            el.classList.add("miss");
+            var rightEl = host.querySelectorAll(".mpath")[target];
+            if (rightEl) rightEl.classList.add("hit");
+            ask.innerHTML = "Galat — aapne <b>" + esc(it.n) + "</b> chuna. Sahi: <b>" + esc(items[target].n) + "</b>";
+          }
+          score.textContent = right + "/" + total;
+          setTimeout(function () { if (drilling) nextDrill(); }, 1100);
+        };
+      });
+    }
+
+    start.onclick = function () {
+      if (!drilling) {
+        drilling = true; right = 0; total = 0; score.textContent = "0/0";
+        MAP_UI.labels = false; lblChk.checked = false;
+        var svg = host.querySelector("svg"); if (svg) svg.classList.add("map-hide-lbl");
+        Array.prototype.forEach.call(host.querySelectorAll(".mpath"), function (x) { x.classList.remove("active", "hit", "miss"); });
+        start.textContent = "Drill Roko";
+        nextDrill();
+      } else {
+        MAP_UI.labels = true; lblChk.checked = true;
+        drawMap();
+      }
+    };
+    lblChk.onchange = function () {
+      MAP_UI.labels = lblChk.checked;
+      var svg = host.querySelector("svg");
+      if (svg) svg.classList.toggle("map-hide-lbl", !MAP_UI.labels);
+    };
+    Array.prototype.forEach.call(studio.querySelectorAll("[data-mmode]"), function (b) {
+      b.onclick = function () {
+        MAP_UI.mode = b.getAttribute("data-mmode");
+        if (MAP_UI.mode === "rajasthan") MAP_UI.state = "Rajasthan";
+        drawMap();
       };
     });
+    sel.onchange = function () { MAP_UI.state = sel.value; drawMap(); };
+    drawMap();
   }
   function wireTool(id) {
     if (id === "percent") {

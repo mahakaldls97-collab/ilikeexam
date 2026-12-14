@@ -14,7 +14,19 @@
   var clone = function (o) { return JSON.parse(JSON.stringify(o)); };
 
   /* ---------------- state ---------------- */
+  function defaultTestCats() {
+    return [
+      { id: "set", name: "Chapter / Set Tests" },
+      { id: "subject", name: "Subject Full Tests" },
+      { id: "exam", name: "Exam Mocks" }
+    ];
+  }
+  function ensureTestCats() {
+    if (!D.testCats || !D.testCats.length) D.testCats = defaultTestCats();
+    return D.testCats;
+  }
   var D = load();
+  if (!D.testCats || !D.testCats.length) D.testCats = defaultTestCats();
   var ui = { tab: "notes", subj: (D.subjects[0] || {}).id, note: null, set: null, deck: "rajasthan", month: "January", geo: "districts", game: "crossword", bulk: [] };
   var saveTimer = null, dirty = false;
 
@@ -182,6 +194,20 @@
     });
     return { images: out, paths: paths, bytes: bytes, count: paths.length };
   }
+  function safeColor(v) {
+    v = String(v || "").trim();
+    if (/^#[0-9a-f]{3,8}$/i.test(v)) return v;
+    if (/^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)$/i.test(v)) return v;
+    if (/^[a-z]{3,20}$/i.test(v)) return v;
+    return "";
+  }
+  function applySafeColors(src, dest) {
+    var col = safeColor((src.style && src.style.color) || src.getAttribute("color"));
+    var bg = safeColor(src.style && src.style.backgroundColor);
+    if (col) dest.style.color = col;
+    if (bg) dest.style.backgroundColor = bg;
+    return !!(col || bg);
+  }
   function sanitize(html) {
     var host = document.createElement("div");
     host.innerHTML = String(html || "");
@@ -215,9 +241,15 @@
         /* class sirf whitelist wale hi chalte hain; div bina class = p */
         var cls = String(c.className || "").split(/\s+/).filter(function (k) { return CLS[k]; });
         if (keepTag === "div") keepTag = cls.length ? "div" : "p";
-        if (keepTag === "span") { walk(c, out); continue; }
+        if (keepTag === "span") {
+          var sp = document.createElement("span");
+          if (applySafeColors(c, sp)) { walk(c, sp); out.appendChild(sp); }
+          else { walk(c, out); }
+          continue;
+        }
         var el = document.createElement(keepTag);
         if (cls.length) el.className = cls.join(" ");
+        applySafeColors(c, el);
         if ((keepTag === "th" || keepTag === "td") && c.colSpan > 1) el.colSpan = c.colSpan;
         walk(c, el);
         out.appendChild(el);
@@ -259,12 +291,61 @@
       var s = window.getSelection();
       if (s && s.rangeCount && rt.contains(s.getRangeAt(0).commonAncestorContainer)) savedRange = s.getRangeAt(0).cloneRange();
     }
-    function insertAtCursor(html) {
+    function restoreSel() {
       rt.focus();
-      if (savedRange) { var s = window.getSelection(); s.removeAllRanges(); s.addRange(savedRange); }
+      if (savedRange) {
+        var s = window.getSelection();
+        s.removeAllRanges();
+        s.addRange(savedRange);
+      }
+    }
+    function applyColorCmd(cmd, val) {
+      restoreSel();
+      if (!savedRange || savedRange.collapsed) {
+        flashStatus("Pehle note me wo text select karein jiska color badalna hai", "warn");
+        return;
+      }
+      var prop = cmd === "foreColor" ? "color" : "backgroundColor";
+      var done = false;
+      try {
+        document.execCommand("styleWithCSS", false, true);
+        done = document.execCommand(cmd, false, val);
+        if (!done && cmd === "hiliteColor") done = document.execCommand("backColor", false, val);
+      } catch (e) { done = false; }
+      var selNow = window.getSelection();
+      var anc = selNow && selNow.rangeCount ? selNow.getRangeAt(0).commonAncestorContainer : null;
+      var ancEl = anc && (anc.nodeType === 1 ? anc : anc.parentElement);
+      var hasStyle = !!(ancEl && ancEl.style && ancEl.style[prop]);
+      if (!done || !hasStyle) {
+        try {
+          restoreSel();
+          var r = window.getSelection().getRangeAt(0);
+          var sp = document.createElement("span");
+          sp.style[prop] = val;
+          sp.appendChild(r.extractContents());
+          r.insertNode(sp);
+          var nr = document.createRange();
+          nr.selectNodeContents(sp);
+          selNow = window.getSelection();
+          selNow.removeAllRanges();
+          selNow.addRange(nr);
+        } catch (e2) { }
+      }
+      saveSel();
+      emit();
+    }
+    function insertAtCursor(html) {
+      restoreSel();
       document.execCommand("insertHTML", false, html);
       emit();
     }
+    function onSelChange() {
+      if (!document.body.contains(rt)) { document.removeEventListener("selectionchange", onSelChange); return; }
+      saveSel();
+    }
+    document.addEventListener("selectionchange", onSelChange);
+    rt.addEventListener("mouseup", saveSel);
+    rt.addEventListener("keyup", saveSel);
     picker.onchange = function () {
       var f = picker.files && picker.files[0];
       picker.value = "";
@@ -290,6 +371,49 @@
       };
       bar.appendChild(b);
     });
+    var cg = document.createElement("span");
+    cg.className = "adm-color-grp";
+    [["#1b2430", "Default Black"], ["#c62828", "Laal (Red)"], ["#1b4f9c", "Neela (Blue)"], ["#d9531a", "Orange"], ["#1c8a4a", "Hara (Green)"], ["#6a1b9a", "Baingani (Purple)"]].forEach(function (sw) {
+      var sb = document.createElement("button");
+      sb.type = "button"; sb.className = "adm-swatch"; sb.title = "Text color: " + sw[1];
+      sb.style.backgroundColor = sw[0];
+      sb.onmousedown = function (e) { e.preventDefault(); saveSel(); };
+      sb.onclick = function () { applyColorCmd("foreColor", sw[0]); };
+      cg.appendChild(sb);
+    });
+    var cpWrap = document.createElement("label");
+    cpWrap.className = "adm-color-pick"; cpWrap.title = "Koi bhi custom text color chunein";
+    cpWrap.innerHTML = '<span>🎨 Color</span><input type="color" value="#c62828" aria-label="Custom text color">';
+    var cpInp = cpWrap.querySelector("input");
+    cpWrap.onmousedown = saveSel;
+    cpInp.onchange = function () { applyColorCmd("foreColor", cpInp.value); };
+    cg.appendChild(cpWrap);
+    bar.appendChild(cg);
+
+    var hg = document.createElement("span");
+    hg.className = "adm-color-grp";
+    var hlLbl = document.createElement("span");
+    hlLbl.style.cssText = "font-size:11.5px;font-weight:700;color:#5c6b7a;margin:0 2px";
+    hlLbl.textContent = "Highlight:";
+    hg.appendChild(hlLbl);
+    [["#fff59d", "Peela (Yellow)"], ["#c8e6c9", "Hara (Green)"], ["#b2ebf2", "Neela (Cyan)"], ["#f8bbd0", "Gulabi (Pink)"], ["transparent", "Highlight Hatao"]].forEach(function (hw) {
+      var hb = document.createElement("button");
+      hb.type = "button"; hb.className = "adm-swatch" + (hw[0] === "transparent" ? " clear" : "");
+      hb.title = hw[1];
+      if (hw[0] === "transparent") hb.textContent = "×";
+      else hb.style.backgroundColor = hw[0];
+      hb.onmousedown = function (e) { e.preventDefault(); saveSel(); };
+      hb.onclick = function () { applyColorCmd("hiliteColor", hw[0]); };
+      hg.appendChild(hb);
+    });
+    var bgWrap = document.createElement("label");
+    bgWrap.className = "adm-color-pick"; bgWrap.title = "Koi bhi custom highlight color chunein";
+    bgWrap.innerHTML = '<span>🖍 Custom</span><input type="color" value="#ffe082" aria-label="Text highlight color">';
+    var bgInp = bgWrap.querySelector("input");
+    bgWrap.onmousedown = saveSel;
+    bgInp.onchange = function () { applyColorCmd("hiliteColor", bgInp.value); };
+    hg.appendChild(bgWrap);
+    bar.appendChild(hg);
     function emit() {
       var s = sanitize(rt.innerHTML);
       onChange(s.html);
@@ -483,13 +607,17 @@
     right.appendChild(field("Padhne ka samay (minutes)", mi));
     right.appendChild(field("Body (jo page par dikhega)", (function () {
       var host = document.createElement("div");
-      richEditor(host, n.html, function (html) { n.html = html; touch(); });
+      richEditor(host, n.html, function (html) {
+        n.html = html; touch();
+        var pb = $("#admPrevBody");
+        if (pb) { pb.innerHTML = n.html || ""; paintImgs(pb); }
+      });
       return host;
     })()));
     var prev = card("Site par kaisa dikhega");
     prev.style.marginTop = "14px";
     var art = document.createElement("article"); art.className = "article";
-    art.innerHTML = '<h1 id="admPrevTitle">' + esc(n.title || "(bina naam)") + "</h1>" + (n.html || "");
+    art.innerHTML = '<h1 id="admPrevTitle">' + esc(n.title || "(bina naam)") + '</h1><div id="admPrevBody">' + (n.html || "") + "</div>";
     paintImgs(art);
     prev.appendChild(art);
     wrap.appendChild(right);
@@ -545,6 +673,36 @@
       if (!es.querySelector('option[value="' + st.exam + '"]')) { var oo = document.createElement("option"); oo.value = st.exam; oo.textContent = st.exam + " (exam list me nahi)"; oo.selected = true; es.appendChild(oo); }
       es.onchange = function () { st.exam = es.value; touch(); render(); };
       right.appendChild(field("Kaunsa exam group (is set ko us exam ke page par dikhata hai)", es));
+
+      var cs = document.createElement("select"); cs.className = "adm-in";
+      ensureTestCats().forEach(function (tc) {
+        var o = document.createElement("option"); o.value = tc.id; o.textContent = tc.name + " (" + tc.id + ")";
+        if ((st.cat || "set") === tc.id) o.selected = true; cs.appendChild(o);
+      });
+      if (st.cat && !cs.querySelector('option[value="' + st.cat + '"]')) {
+        var co = document.createElement("option"); co.value = st.cat; co.textContent = st.cat; co.selected = true; cs.appendChild(co);
+      }
+      cs.onchange = function () { st.cat = cs.value; touch(); };
+      right.appendChild(field("Test Series Tab / Category (jaise Chapter Tests, Live Test, Score Booster…)", cs));
+
+      var ps = document.createElement("select"); ps.className = "adm-in";
+      [["mock", "Mock Test"], ["pyp", "PYP (Previous Year Paper)"]].forEach(function (opt) {
+        var o = document.createElement("option"); o.value = opt[0]; o.textContent = opt[1];
+        if ((st.pyp ? "pyp" : "mock") === opt[0]) o.selected = true; ps.appendChild(o);
+      });
+      ps.onchange = function () { st.pyp = ps.value === "pyp"; touch(); };
+      right.appendChild(field("Test Type (Mock Tests vs PYPs pill)", ps));
+
+      var mInp = input(st.mins ? String(st.mins) : "", "Auto (1 min / question)", function (v) {
+        var n = parseInt(v, 10);
+        if (n > 0) st.mins = n; else delete st.mins;
+      });
+      mInp.type = "number";
+      right.appendChild(field("Duration (minutes, optional)", mInp));
+
+      right.appendChild(field("Syllabus topics (comma se alag karein, optional)", input(st.syllabus || "", "Jaise: Nadiyan, Jile, Parvat", function (v) {
+        if (v.trim()) st.syllabus = v; else delete st.syllabus;
+      })));
       var qh = document.createElement("div"); right.appendChild(qh);
       (st.qs || []).forEach(function (q, i) { qh.appendChild(qCard(st, q, i)); });
       var row = document.createElement("div"); row.className = "adm-btnrow";
@@ -766,6 +924,23 @@
     }));
     c.appendChild(row);
     main.appendChild(c);
+
+    /* Test Series Tabs / Categories */
+    ensureTestCats();
+    var tcCard = card("Test Series Tabs / Categories (All Tests ke bagal wale tabs)", null);
+    tcCard.querySelector("h3").insertAdjacentHTML("afterend",
+      '<p class="adm-lead">Yahan aap naye tabs add, rename ya order badal sakte hain (jaise <b>Live Test</b>, <b>Concept &amp; Pattern Tests</b>, <b>Score Booster</b>). Phir <b>MCQ prashn</b> tab me kisi bhi set ko us tab me daal dein.</p>');
+    var tcHost = document.createElement("div"); tcCard.appendChild(tcHost);
+    tableEditor(tcHost, D.testCats, [{ k: "id", l: "id (unique)", w: "150px" }, { k: "name", l: "Tab ka Naam (jo site par dikhega)" }],
+      { index: true, move: true, what: "Test Tab", after: counts });
+    var tcRow = document.createElement("div"); tcRow.className = "adm-btnrow";
+    tcRow.appendChild(btn("+ Naya Test Tab", "", function () {
+      var usedIds = {}; D.testCats.forEach(function (x) { usedIds[x.id] = 1; });
+      D.testCats.push({ id: uniqId("tab-" + (D.testCats.length + 1), usedIds), name: "Naya Test Tab" });
+      touch(); render();
+    }));
+    tcCard.appendChild(tcRow);
+    main.appendChild(tcCard);
   }
 
   /* ---------- Jile / Rajya ---------- */

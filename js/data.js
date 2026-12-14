@@ -949,7 +949,7 @@ window.DATA = {
   {
    "id": "steno",
    "name": "Stenographer Exam",
-   "hi": "शorthand (स्टेनोग्राफर)"
+   "hi": "Shorthand (स्टेनोग्राफर)"
   },
   {
    "id": "agri",
@@ -1869,5 +1869,27 @@ window.DATA = {
   "Patwar bharti ka result aaya to ghar me tyohar — kyunki ab form bharne ka mauka dobara mil gaya.",
   "GK teacher: 'Aravalli' ka matlab? Chhatra: 'Bahut purane pahad'. Teacher: Sahi, aur bharat ka sabse purana — jaise hamara syllabus.",
   "Hindi: 'आँखों का तारा' का अर्थ? Student: बहुत प्रिय। Teacher: बिल्कुल — और 'आँख का पुतला' भी वही है, पर 'आँख में धूल झोंकना' बिल्कुल अलग।"
+ ],
+ "testCats": [
+  {
+   "id": "set",
+   "name": "Chapter / Set Tests"
+  },
+  {
+   "id": "live",
+   "name": "Live Test"
+  },
+  {
+   "id": "booster",
+   "name": "Score Booster Tests"
+  },
+  {
+   "id": "subject",
+   "name": "Subject Full Tests"
+  },
+  {
+   "id": "exam",
+   "name": "Exam Mocks"
+  }
  ]
 };

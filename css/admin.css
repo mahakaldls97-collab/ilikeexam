@@ -63,6 +63,12 @@ label.adm-l{display:block;font-size:11.5px;font-weight:800;letter-spacing:.04em;
 .adm-bar{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}
 .adm-bar button{border:1px solid var(--line);background:#fff;border-radius:7px;padding:4px 9px;font:inherit;font-size:12.5px;font-weight:700;color:var(--blue-d);cursor:pointer}
 .adm-bar button:hover{background:var(--blue-pale);border-color:var(--blue-l)}
+.adm-color-grp{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;padding:2px 6px;border:1px solid var(--line);border-radius:8px;background:#f8fafc}
+.adm-bar button.adm-swatch{width:20px;height:20px;padding:0;border-radius:999px;border:2px solid #fff;box-shadow:0 0 0 1px rgba(15,23,42,.22)}
+.adm-bar button.adm-swatch.clear{background:#fff;color:#c62828;font-size:13px;line-height:1;display:inline-grid;place-items:center}
+.adm-bar button.adm-swatch:hover{transform:scale(1.12)}
+.adm-color-pick{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:var(--blue-d);cursor:pointer;padding:2px 6px;border-radius:6px;background:#fff;border:1px solid var(--line)}
+.adm-color-pick input[type=color]{width:22px;height:20px;padding:0;border:0;background:none;cursor:pointer}
 .adm-rt{min-height:260px;max-height:60vh;overflow:auto;padding:14px 16px;line-height:1.7;background:#fffdf9}
 .adm-rt:empty:before{content:"Yahan likho ya paste karo…";color:#9aa8b6}
 .adm-rt h2{font-size:19px;margin:18px 0 6px}

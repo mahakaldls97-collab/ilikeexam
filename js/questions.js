@@ -8,6 +8,9 @@ window.QUESTIONS = {
    "id": "raj-set1",
    "title": "Rajasthan GK Set 1 — Bhugol",
    "exam": "general",
+   "cat": "live",
+   "mins": 10,
+   "syllabus": "Rajasthan ke 41 Jile, Nadiyan, Parvat, Qile, Vidhan Sabha",
    "qs": [
     {
      "q": "Rajasthan me vartaman me kitne jile hain?",
@@ -118,17 +121,6 @@ window.QUESTIONS = {
      ],
      "a": 0,
      "x": "200 siatein; Lok Sabha 25 aur Rajya Sabha 10."
-    },
-    {
-     "q": "",
-     "o": [
-      "",
-      "",
-      "",
-      ""
-     ],
-     "a": 0,
-     "x": ""
     }
    ]
   },
@@ -136,6 +128,9 @@ window.QUESTIONS = {
    "id": "raj-set2",
    "title": "Rajasthan GK Set 2 — Sanskriti",
    "exam": "general",
+   "cat": "booster",
+   "mins": 10,
+   "syllabus": "Rajya Pakshi, Pushp, Lok Nritya, Mele, Tyohar",
    "qs": [
     {
      "q": "Rajasthan ka rajya-pakshi kaunsa hai?",
@@ -1092,6 +1087,10 @@ window.QUESTIONS = {
    "id": "rajca-set1",
    "title": "Rajasthan CA Set 1 — Naye Jile",
    "exam": "general",
+   "cat": "set",
+   "pyp": true,
+   "mins": 10,
+   "syllabus": "Rajasthan ke Naye Jile, Divisions, Prashasan",
    "qs": [
     {
      "q": "Vartaman Rajasthan me kitne divisions hain?",
