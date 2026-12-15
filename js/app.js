@@ -274,13 +274,88 @@
   };
   function examName(id) { for (var i = 0; i < D.exams.length; i++) if (D.exams[i].id === id) return D.exams[i].name; return "General"; }
 
+  function splitNotePages(html) {
+    var box = document.createElement("div");
+    box.innerHTML = String(html || "");
+    var kids = Array.prototype.slice.call(box.childNodes).filter(function (n) {
+      return n.nodeType === 1 || (n.nodeType === 3 && n.nodeValue.trim());
+    });
+    if (!kids.length) return [html || ""];
+    var hasManual = kids.some(function (n) { return n.nodeType === 1 && n.classList && n.classList.contains("pagebreak"); });
+    var pages = [], cur = document.createElement("div"), len = 0;
+    function flush() {
+      if (cur.innerHTML.trim()) pages.push(cur.innerHTML);
+      cur = document.createElement("div"); len = 0;
+    }
+    if (hasManual) {
+      kids.forEach(function (n) {
+        if (n.nodeType === 1 && n.classList && n.classList.contains("pagebreak")) { flush(); return; }
+        cur.appendChild(n.cloneNode(true));
+      });
+      flush();
+    } else {
+      kids.forEach(function (n, idx) {
+        var txt = (n.textContent || "").trim();
+        var tag = n.nodeType === 1 ? n.tagName.toUpperCase() : "";
+        if (tag === "H2" && len >= 550) flush();
+        cur.appendChild(n.cloneNode(true));
+        len += txt.length + (tag === "TABLE" ? 320 : 0);
+        if (len >= 1350 && !/^H[1-6]$/.test(tag) && idx < kids.length - 1) flush();
+      });
+      flush();
+    }
+    return pages.length ? pages : [html || ""];
+  }
+
   P.note = function (id) {
     var found = null, s = null;
     D.subjects.forEach(function (x) { x.notes.forEach(function (n) { if (n.id === id) { found = n; s = x; } }); });
     if (!found) return notFound();
+    var pages = splitNotePages(found.html);
+    var curPage = 0, showAll = false;
+    setTimeout(function () {
+      var host = $("#noteBook");
+      if (!host) return;
+      function paint() {
+        if (pages.length <= 1) {
+          host.innerHTML = '<div class="note-sheet">' + pages[0] + '<div class="note-sheet-num">Page 1 / 1</div></div>';
+          if (DRAFT) paintDraftImgs(host);
+          return;
+        }
+        var bar = '<div class="note-pagebar">' +
+          '<span class="pill">' + (showAll ? "Sab Pages (" + pages.length + ")" : "Page " + (curPage + 1) + " of " + pages.length) + "</span>" +
+          '<button type="button" class="note-pbtn" id="noteModeBtn">' + (showAll ? "📄 Page-by-Page Padho" : "📜 Ek Saath Padho") + "</button>" +
+        "</div>";
+        var body = showAll
+          ? pages.map(function (pg, idx) {
+              return '<div class="note-sheet">' + pg + '<div class="note-sheet-num">Page ' + (idx + 1) + " / " + pages.length + "</div></div>";
+            }).join("")
+          : '<div class="note-sheet">' + pages[curPage] + '<div class="note-sheet-num">Page ' + (curPage + 1) + " / " + pages.length + "</div></div>" +
+            '<div class="note-pager">' +
+              '<button type="button" class="note-pbtn" id="notePrev"' + (curPage === 0 ? " disabled" : "") + ">← Pichla Page</button>" +
+              '<div class="note-pnums">' + pages.map(function (_, idx) {
+                return '<button type="button" class="note-pbtn' + (idx === curPage ? " on" : "") + '" data-np="' + idx + '">' + (idx + 1) + "</button>";
+              }).join("") + "</div>" +
+              '<button type="button" class="note-pbtn" id="noteNext"' + (curPage === pages.length - 1 ? " disabled" : "") + ">Agla Page →</button>" +
+            "</div>";
+        host.innerHTML = bar + body;
+        if (DRAFT) paintDraftImgs(host);
+        $("#noteModeBtn").onclick = function () { showAll = !showAll; paint(); };
+        if (!showAll) {
+          var pv = $("#notePrev"), nx = $("#noteNext");
+          if (pv) pv.onclick = function () { if (curPage > 0) { curPage--; paint(); host.scrollIntoView({ behavior: "smooth", block: "start" }); } };
+          if (nx) nx.onclick = function () { if (curPage < pages.length - 1) { curPage++; paint(); host.scrollIntoView({ behavior: "smooth", block: "start" }); } };
+          Array.prototype.forEach.call(host.querySelectorAll("[data-np]"), function (b) {
+            b.onclick = function () { curPage = +b.getAttribute("data-np"); paint(); host.scrollIntoView({ behavior: "smooth", block: "start" }); };
+          });
+        }
+      }
+      paint();
+    }, 0);
     return crumb([["#/", "Home"], ["#/subject/" + s.id, s.name], ["#/note/" + found.id, found.title]]) +
       '<article class="article"><h1>' + esc(found.title) + "</h1>" +
-      '<p class="lead">' + esc(found.hi) + " · " + found.mins + " min padhai · " + esc(s.name) + "</p>" + found.html +
+      '<p class="lead">' + esc(found.hi) + " · " + found.mins + " min padhai · " + esc(s.name) + "</p>" +
+      '<div id="noteBook"><div class="note-sheet">' + pages[0] + "</div></div>" +
       '<div class="btnrow"><a class="btn" href="#/quiz/' + s.id + '">Is topic ka quiz</a><a class="btn ghost" href="#/subject/' + s.id + '">← ' + esc(s.name) + "</a></div></article>";
   };
 

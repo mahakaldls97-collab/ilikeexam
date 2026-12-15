@@ -107,7 +107,19 @@
   var KEEP = { P: 1, UL: 1, OL: 1, LI: 1, B: 1, I: 1, U: 1, BR: 1, H2: 2, H3: 2, H4: 2, DL: 1, DT: 1, DD: 1, TABLE: 1, THEAD: 1, TBODY: 1, TR: 1, TH: 1, TD: 1, SUP: 1, SUB: 1, CODE: 1, SMALL: 1 };
   var MAP = { H1: "h3", H5: "h3", H6: "h3", STRONG: "b", EM: "i", STRIKE: "s", FONT: "span", SECTION: "div", ARTICLE: "div", MAIN: "div", HEADER: "div", FOOTER: "div", BLOCKQUOTE: "div", SPAN: "span", DIV: "div" };
   var DROP = { SVG: 1, VIDEO: 1, AUDIO: 1, IFRAME: 1, OBJECT: 1, EMBED: 1, SCRIPT: 1, STYLE: 1, LINK: 1, META: 1, FORM: 1, INPUT: 1, BUTTON: 1, SELECT: 1, TEXTAREA: 1, CANVAS: 1, NOSCRIPT: 1, PICTURE: 1, SOURCE: 1 };
-  var CLS = { box: 1, notice: 1, kv: 1 };
+  var CLS = { box: 1, notice: 1, kv: 1, pagebreak: 1, "img-left": 1, "img-center": 1, "img-right": 1, "img-full": 1 };
+  function safeWidth(w) {
+    w = String(w || "").trim();
+    if (/^\d{1,3}(?:\.\d+)?%$/.test(w)) {
+      var p = parseFloat(w);
+      return p >= 10 && p <= 100 ? Math.round(p) + "%" : "";
+    }
+    if (/^\d{2,4}px$/i.test(w)) {
+      var px = parseInt(w, 10);
+      return px >= 40 && px <= 1100 ? px + "px" : "";
+    }
+    return "";
+  }
 
   function safeHref(h) {
     h = String(h || "").trim();
@@ -233,6 +245,10 @@
           im.src = src;
           im.alt = String(c.getAttribute("alt") || "").slice(0, 140);
           im.loading = "lazy";
+          var icls = String(c.className || "").split(/\s+/).filter(function (k) { return k === "img-left" || k === "img-center" || k === "img-right" || k === "img-full"; });
+          if (icls.length) im.className = icls.join(" ");
+          var iw = safeWidth((c.style && c.style.width) || c.getAttribute("width"));
+          if (iw) im.style.width = iw;
           out.appendChild(im); continue;
         }
         var keepTag = KEEP[tag] ? tag.toLowerCase() : (MAP[tag] || null);
@@ -275,12 +291,94 @@
       ["notice", "Khaas tip", "ins", '<div class="notice">Yahan tip likho.</div>'],
       ["kv", "Key : Value table", "ins", '<dl class="kv"><dt>Label</dt><dd>Value</dd><dt>Label 2</dt><dd>Value 2</dd></dl>'],
       ["tbl", "Table (3 khana)", "ins", "<table><tr><th>Naam</th><th>Hal</th><th>Tafsil</th></tr><tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr></table>"],
+      ["pagebreak", "📄 Page Break", "ins", '<div class="pagebreak">--- Page Break ---</div><p><br></p>'],
       ["img", "Chitra", "img", ""],
       ["a", "Link", "link", ""], ["clean", "Format hatao", "cmd", "removeFormat"]
     ];
-    host.innerHTML = '<div class="adm-bar"></div><div class="adm-rt" contenteditable="true" spellcheck="false"></div>' +
-      '<p class="adm-hint">Word, PDF ya kisi bhi website se copy karke yahan paste kar do — khud saaf ho jayega. Photo beech me daalne ke liye cursor rakh kar <b>Chitra</b> dabao, phir phone/PC se photo chuno.</p>';
+    host.innerHTML = '<div class="adm-bar"></div>' +
+      '<div class="adm-imgbar" id="admImgBar" hidden>' +
+        '<span>🖼 Image:</span>' +
+        '<input type="range" min="15" max="100" value="100" id="admImgRange" title="Image size">' +
+        '<span id="admImgPct">100%</span>' +
+        '<button type="button" data-isize="25%">25%</button>' +
+        '<button type="button" data-isize="50%">50%</button>' +
+        '<button type="button" data-isize="75%">75%</button>' +
+        '<button type="button" data-isize="100%">100%</button>' +
+        '<button type="button" data-ialign="img-left" title="Left me rakhein (text right side)">⬅ Left</button>' +
+        '<button type="button" data-ialign="img-center" title="Beech me rakhein">⬛ Center</button>' +
+        '<button type="button" data-ialign="img-right" title="Right me rakhein (text left side)">➡ Right</button>' +
+        '<button type="button" data-ialign="img-full" title="Poori chaudai">⬜ Full</button>' +
+        '<button type="button" id="admImgUp" title="Image ko upar le jayein">↑ Upar</button>' +
+        '<button type="button" id="admImgDn" title="Image ko neeche le jayein">↓ Neeche</button>' +
+        '<button type="button" id="admImgDel" class="del" title="Image hatayein">✕</button>' +
+        '<button type="button" id="admImgDone">Done</button>' +
+      '</div>' +
+      '<div class="adm-rt" contenteditable="true" spellcheck="false"></div>' +
+      '<p class="adm-hint">Word, PDF ya kisi bhi website se copy karke yahan paste kar do — khud saaf ho jayega. Photo daalne ke liye <b>Chitra</b> dabao; photo par click karke uska <b>size aur position (Left/Center/Right/Upar/Neeche)</b> badal sakte hain. Naye page ke liye <b>📄 Page Break</b> lagayein.</p>';
     var bar = host.querySelector(".adm-bar"), rt = host.querySelector(".adm-rt");
+    var imgBar = host.querySelector("#admImgBar"), imgRange = host.querySelector("#admImgRange"), imgPct = host.querySelector("#admImgPct");
+    var selImg = null;
+    function syncImgBar() {
+      Array.prototype.forEach.call(rt.querySelectorAll("img"), function (im) { im.classList.toggle("adm-img-sel", im === selImg); });
+      if (!selImg || !rt.contains(selImg)) { selImg = null; imgBar.hidden = true; return; }
+      imgBar.hidden = false;
+      var w = selImg.style.width || "100%";
+      var pct = w.indexOf("%") > 0 ? parseInt(w, 10) : 100;
+      if (isNaN(pct) || pct < 15 || pct > 100) pct = 100;
+      imgRange.value = pct;
+      imgPct.textContent = pct + "%";
+      Array.prototype.forEach.call(imgBar.querySelectorAll("[data-ialign]"), function (b) {
+        b.classList.toggle("on", selImg.classList.contains(b.getAttribute("data-ialign")));
+      });
+    }
+    function setImgWidth(w) {
+      if (!selImg) return;
+      selImg.style.width = w;
+      syncImgBar();
+      emit();
+    }
+    function setImgAlign(cls) {
+      if (!selImg) return;
+      selImg.classList.remove("img-left", "img-center", "img-right", "img-full");
+      if (cls) selImg.classList.add(cls);
+      if (cls === "img-full") selImg.style.width = "100%";
+      else if ((cls === "img-left" || cls === "img-right") && (!selImg.style.width || selImg.style.width === "100%")) selImg.style.width = "45%";
+      syncImgBar();
+      emit();
+    }
+    function moveSelImg(dir) {
+      if (!selImg || !rt.contains(selImg)) return;
+      var blk = selImg;
+      while (blk.parentNode && blk.parentNode !== rt) blk = blk.parentNode;
+      if (blk.parentNode !== rt) return;
+      var sib = dir < 0 ? blk.previousElementSibling : blk.nextElementSibling;
+      if (!sib) return;
+      if (dir < 0) rt.insertBefore(blk, sib);
+      else rt.insertBefore(blk, sib.nextElementSibling);
+      syncImgBar();
+      emit();
+    }
+    imgRange.oninput = function () { setImgWidth(imgRange.value + "%"); };
+    Array.prototype.forEach.call(imgBar.querySelectorAll("[data-isize]"), function (b) {
+      b.onclick = function () { setImgWidth(b.getAttribute("data-isize")); };
+    });
+    Array.prototype.forEach.call(imgBar.querySelectorAll("[data-ialign]"), function (b) {
+      b.onclick = function () { setImgAlign(b.getAttribute("data-ialign")); };
+    });
+    imgBar.querySelector("#admImgUp").onclick = function () { moveSelImg(-1); };
+    imgBar.querySelector("#admImgDn").onclick = function () { moveSelImg(1); };
+    imgBar.querySelector("#admImgDel").onclick = function () {
+      if (!selImg) return;
+      selImg.parentNode.removeChild(selImg);
+      selImg = null;
+      syncImgBar();
+      emit();
+    };
+    imgBar.querySelector("#admImgDone").onclick = function () { selImg = null; syncImgBar(); };
+    rt.addEventListener("click", function (e) {
+      if (e.target && e.target.tagName === "IMG") { selImg = e.target; syncImgBar(); }
+      else if (selImg) { selImg = null; syncImgBar(); }
+    });
     rt.innerHTML = value || "";
     paintImgs(rt);
     var picker = document.createElement("input");
