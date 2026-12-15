@@ -290,7 +290,7 @@
       ["box", "Info box", "ins", '<div class="box">Yahan box ka text likho.</div>'],
       ["notice", "Khaas tip", "ins", '<div class="notice">Yahan tip likho.</div>'],
       ["kv", "Key : Value table", "ins", '<dl class="kv"><dt>Label</dt><dd>Value</dd><dt>Label 2</dt><dd>Value 2</dd></dl>'],
-      ["tbl", "Table (3 khana)", "ins", "<table><tr><th>Naam</th><th>Hal</th><th>Tafsil</th></tr><tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr></table>"],
+      ["tbl", "📊 Table", "table", ""],
       ["pagebreak", "📄 Page Break", "ins", '<div class="pagebreak">--- Page Break ---</div><p><br></p>'],
       ["img", "Chitra", "img", ""],
       ["a", "Link", "link", ""], ["clean", "Format hatao", "cmd", "removeFormat"]
@@ -313,10 +313,80 @@
         '<button type="button" id="admImgDel" class="del" title="Image hatayein">✕</button>' +
         '<button type="button" id="admImgDone">Done</button>' +
       '</div>' +
+      '<div class="adm-imgbar" id="admTblBar" hidden>' +
+        '<span>📊 Table:</span>' +
+        '<button type="button" id="admRowDn">+ Row Neeche</button>' +
+        '<button type="button" id="admRowUp">+ Row Upar</button>' +
+        '<button type="button" id="admRowDel" class="del">- Row</button>' +
+        '<button type="button" id="admColAdd">+ Col</button>' +
+        '<button type="button" id="admColDel" class="del">- Col</button>' +
+        '<button type="button" id="admTblDel" class="del">✕ Table</button>' +
+      '</div>' +
       '<div class="adm-rt" contenteditable="true" spellcheck="false"></div>' +
       '<p class="adm-hint">Word, PDF ya kisi bhi website se copy karke yahan paste kar do — khud saaf ho jayega. Photo daalne ke liye <b>Chitra</b> dabao; photo par click karke uska <b>size aur position (Left/Center/Right/Upar/Neeche)</b> badal sakte hain. Naye page ke liye <b>📄 Page Break</b> lagayein.</p>';
     var bar = host.querySelector(".adm-bar"), rt = host.querySelector(".adm-rt");
     var imgBar = host.querySelector("#admImgBar"), imgRange = host.querySelector("#admImgRange"), imgPct = host.querySelector("#admImgPct");
+    var tblBar = host.querySelector("#admTblBar"), selCell = null;
+    function syncTblBar() {
+      var s = window.getSelection();
+      var node = s && s.rangeCount ? s.getRangeAt(0).commonAncestorContainer : null;
+      var el = node ? (node.nodeType === 1 ? node : node.parentElement) : null;
+      var cell = el && el.closest ? el.closest("td,th") : null;
+      if (cell && rt.contains(cell)) { selCell = cell; tblBar.hidden = false; }
+      else { selCell = null; tblBar.hidden = true; }
+    }
+    function tableAction(fn) {
+      if (!selCell || !rt.contains(selCell)) return;
+      var tr = selCell.closest("tr"), tbl = selCell.closest("table");
+      if (!tr || !tbl) return;
+      fn(tbl, tr, selCell);
+      syncTblBar();
+      emit();
+    }
+    tblBar.querySelector("#admRowDn").onclick = function () {
+      tableAction(function (tbl, tr) {
+        var nr = document.createElement("tr");
+        for (var i = 0; i < tr.children.length; i++) { var td = document.createElement("td"); td.innerHTML = "&nbsp;"; nr.appendChild(td); }
+        tr.parentNode.insertBefore(nr, tr.nextSibling);
+      });
+    };
+    tblBar.querySelector("#admRowUp").onclick = function () {
+      tableAction(function (tbl, tr) {
+        var nr = document.createElement("tr");
+        for (var i = 0; i < tr.children.length; i++) { var td = document.createElement("td"); td.innerHTML = "&nbsp;"; nr.appendChild(td); }
+        tr.parentNode.insertBefore(nr, tr);
+      });
+    };
+    tblBar.querySelector("#admRowDel").onclick = function () {
+      tableAction(function (tbl, tr) {
+        if (tbl.querySelectorAll("tr").length <= 1) tbl.parentNode.removeChild(tbl);
+        else tr.parentNode.removeChild(tr);
+        selCell = null;
+      });
+    };
+    tblBar.querySelector("#admColAdd").onclick = function () {
+      tableAction(function (tbl, tr, cell) {
+        var ci = Array.prototype.indexOf.call(tr.children, cell);
+        Array.prototype.forEach.call(tbl.querySelectorAll("tr"), function (r, ri) {
+          var el = document.createElement(ri === 0 && r.querySelector("th") ? "th" : "td");
+          el.innerHTML = ri === 0 && r.querySelector("th") ? "Heading" : "&nbsp;";
+          r.insertBefore(el, r.children[ci + 1] || null);
+        });
+      });
+    };
+    tblBar.querySelector("#admColDel").onclick = function () {
+      tableAction(function (tbl, tr, cell) {
+        var ci = Array.prototype.indexOf.call(tr.children, cell);
+        if (tr.children.length <= 1) { tbl.parentNode.removeChild(tbl); selCell = null; return; }
+        Array.prototype.forEach.call(tbl.querySelectorAll("tr"), function (r) {
+          if (r.children[ci]) r.removeChild(r.children[ci]);
+        });
+        selCell = null;
+      });
+    };
+    tblBar.querySelector("#admTblDel").onclick = function () {
+      tableAction(function (tbl) { tbl.parentNode.removeChild(tbl); selCell = null; });
+    };
     var selImg = null;
     function syncImgBar() {
       Array.prototype.forEach.call(rt.querySelectorAll("img"), function (im) { im.classList.toggle("adm-img-sel", im === selImg); });
@@ -378,6 +448,7 @@
     rt.addEventListener("click", function (e) {
       if (e.target && e.target.tagName === "IMG") { selImg = e.target; syncImgBar(); }
       else if (selImg) { selImg = null; syncImgBar(); }
+      syncTblBar();
     });
     rt.innerHTML = value || "";
     paintImgs(rt);
@@ -440,6 +511,7 @@
     function onSelChange() {
       if (!document.body.contains(rt)) { document.removeEventListener("selectionchange", onSelChange); return; }
       saveSel();
+      syncTblBar();
     }
     document.addEventListener("selectionchange", onSelChange);
     rt.addEventListener("mouseup", saveSel);
@@ -462,6 +534,18 @@
           else if (t[2] === "link") {
             var u = prompt("Link ka URL (https://…):", "https://");
             if (u && safeHref(u)) document.execCommand("createLink", false, u);
+          }
+          else if (t[2] === "table") {
+            var spec = prompt("Kitni rows aur columns? (jaise: 5x4 ya 12x4)", "5x4");
+            if (!spec) return;
+            var m = spec.match(/(\d+)\s*[xX×*, ]\s*(\d+)/);
+            var rows = m ? Math.min(40, Math.max(2, +m[1])) : 4;
+            var cols = m ? Math.min(10, Math.max(1, +m[2])) : 4;
+            var th = "<tr>" + Array(cols + 1).join("<th>Heading</th>") + "</tr>";
+            var td = "<tr>" + Array(cols + 1).join("<td>&nbsp;</td>") + "</tr>";
+            var h = "<table>" + th + Array(rows).join(td) + "</table><p><br></p>";
+            insertAtCursor(h);
+            return;
           }
           else if (t[2] === "img") { picker.click(); return; }
         } catch (e) { }
