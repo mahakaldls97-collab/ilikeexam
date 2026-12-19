@@ -555,3 +555,50 @@ body.cbt-mode .page{max-width:none;margin:0;padding:0;border:0;border-radius:0;b
   .tb-card-top{flex-direction:column;align-items:flex-start}
   .tb-start{width:100%;text-align:center}
 }
+
+/* ---------------- structured Hindi notes (.rnote-*) ---------------- */
+.rnote-ch-head{display:flex;align-items:center;justify-content:center;gap:12px;background:linear-gradient(90deg,#e9e5ec,#dfd7e3,#e9e5ec);border:1px solid #cfc4d6;border-radius:10px;padding:10px 16px;margin:0 0 14px;text-align:center}
+.rnote-ch-head h2{margin:0;font-size:19px;color:#2c3e50;letter-spacing:.2px}
+.rnote-sublist{list-style:none;padding:0;margin:8px auto 16px;max-width:340px;display:flex;flex-direction:column;gap:7px}
+.rnote-sublist li{display:flex;align-items:center;gap:10px;font-size:15.5px;font-weight:700;color:#2e3a46}
+.rnote-badge{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;font-size:13px;font-weight:800;color:#1e293b;flex-shrink:0}
+.rnote-badge.g{background:#b7d8b5;border:1px solid #8eb88c}
+.rnote-badge.p{background:#d7c6e0;border:1px solid #b59dc2}
+.rnote-sec{display:flex;align-items:center;gap:9px;margin:18px 0 10px;font-size:17.5px;font-weight:800;color:#6f3a4f;border-bottom:2px solid #e6dbe3;padding-bottom:5px;clear:both}
+.rnote-num-h{margin:14px 0 6px;font-size:16px;font-weight:800;color:#7a3e3e}
+.rnote-arrow-p{margin:6px 0;font-size:15px;line-height:1.65;color:#1f2937}
+.rnote-arrow-p::before{content:"↳ ";color:#334155;font-weight:800}
+.rnote-pill-green{display:inline-block;background:#95c48c;color:#1c2d19;font-weight:800;font-size:15.5px;padding:6px 20px;border-radius:999px;margin:12px auto 10px;box-shadow:var(--e1)}
+.rnote-pill-yellow{display:inline-block;background:#f3dc98;color:#3d2f0b;font-weight:800;font-size:15.5px;padding:6px 20px;border-radius:999px;margin:10px auto 8px;box-shadow:var(--e1)}
+.rnote-banner-blue{background:linear-gradient(180deg,#d8eef7,#c2e2f0);border:1px solid #96c7dc;border-radius:16px;padding:10px 16px;margin:12px 0;color:#183a4a;font-size:14.5px;line-height:1.6}
+.rnote-banner-peach{background:linear-gradient(180deg,#e9cfbf,#e0bfa9);border:1px solid #cca389;border-radius:16px;padding:10px 16px;margin:12px 0;color:#3b2416;font-size:14.5px;font-weight:700;text-align:center}
+.rnote-box-green{background:#cbe4c5;border:2px solid #6e9968;border-radius:6px;padding:10px 13px;font-size:14px;font-weight:700;color:#1e351c;text-align:center;line-height:1.5}
+.rnote-box-note{background:#fbf7ef;border:2px solid #b88a68;border-radius:8px;padding:12px 15px;margin:14px 0;font-size:14.5px;line-height:1.7}
+.rnote-box-formula{display:inline-block;background:#f1f6f9;border:2px solid #567385;border-radius:6px;padding:7px 16px;margin:8px 0;font-weight:800;color:#1c2d38;font-size:14.5px;line-height:1.6}
+.rnote-circle-note{background:#c2dfc0;border:2px solid #6d9a6c;border-radius:50%;width:152px;height:152px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:14px;font-size:13px;font-weight:700;color:#1e331d;line-height:1.4;flex-shrink:0}
+.rnote-circle-peach{background:#e4a988;border:2px dashed #8a563b;border-radius:50%;width:146px;height:146px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:12px;font-size:13.5px;font-weight:800;color:#2f190e;line-height:1.4;flex-shrink:0}
+.rnote-svg-wrap{margin:12px auto;text-align:center;max-width:100%;overflow-x:auto}
+.rnote-svg-wrap svg{max-width:100%;height:auto;display:block;margin:0 auto}
+.rnote-flex{display:flex;align-items:center;justify-content:center;gap:16px;flex-wrap:wrap;margin:12px 0}
+.rnote-grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:12px 0}
+.rnote-col-card{background:#f7faf6;border:1px solid #d5e2d3;border-radius:10px;padding:12px 14px}
+.rnote-col-card h4{margin:0 0 8px;font-size:15.5px;color:#2f5032;text-align:center;border-bottom:1.5px solid #96b893;padding-bottom:4px}
+.rnote-col-card ul{margin:0;padding-left:18px;font-size:14.5px;line-height:1.65}
+.rnote-tree{text-align:center;margin:12px 0}
+.rnote-tree-root{display:inline-block;background:#eef3f7;border:1.5px solid #7d96aa;border-radius:8px;padding:5px 18px;font-weight:800;font-size:15.5px;color:#1e3a4c}
+.rnote-tree-branches{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:10px;padding-top:10px;border-top:2px solid #475569;position:relative}
+.rnote-tree-branch{background:#fafcfd;border:1px solid #d6e0ea;border-radius:8px;padding:10px 12px}
+.rnote-tree-branch b.hd{display:block;font-size:15.5px;color:#2c4a32;margin-bottom:6px;text-decoration:underline}
+.rnote-kv-grid{width:100%;border-collapse:collapse;margin:12px 0;font-size:14.5px}
+.rnote-kv-grid td{padding:7px 10px;border-bottom:1px dashed #cbd5e1;vertical-align:top}
+.rnote-kv-grid td:first-child{font-weight:800;color:#4a3b32;white-space:nowrap}
+.rnote-hl-pill{display:inline-block;background:#ece6a6;border:1px solid #c7be6a;border-radius:999px;padding:3px 14px;font-weight:800;color:#3b3406}
+.rnote-compare-wrap{display:grid;grid-template-columns:1.15fr .85fr;gap:16px;align-items:center;margin:12px 0}
+.rnote-center{text-align:center}
+@media(max-width:640px){
+  .rnote-grid2,.rnote-tree-branches,.rnote-compare-wrap{grid-template-columns:1fr}
+  .rnote-circle-note{width:132px;height:132px;font-size:12px}
+  .rnote-circle-peach{width:128px;height:128px;font-size:12.5px}
+  .rnote-ch-head h2{font-size:16.5px}
+  .rnote-kv-grid td{padding:6px 6px;font-size:13.5px}
+}
