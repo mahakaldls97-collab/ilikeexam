@@ -1,5 +1,5 @@
 /* I LIKE EXAM — offline cache. Version badhao jab content badle. */
-var V = "ile-v17";
+var V = "ile-v18";
 var CORE = ["./", "./index.html", "./css/style.css", "./js/data.js", "./js/icons.js", "./js/stats.js", "./js/app.js", "./manifest.webmanifest", "./icons/icon.svg"];
 
 /* js/, css/ aur HTML hamesha pehle network se lena, warna data.js me naya
