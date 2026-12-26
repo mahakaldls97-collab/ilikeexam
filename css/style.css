@@ -194,7 +194,7 @@ table.tb tr:hover td,.article table tr:hover td{background:var(--orange-pale)}
 .note:hover{padding-left:6px}
 .note a{font-weight:700;font-size:16.5px}
 .note small{display:block;color:var(--muted);font-weight:400;font-size:12.5px}
-.article{max-width:860px}
+.article{max-width:100%;width:100%}
 .article::after,.note-sheet::after{content:"";display:table;clear:both}
 .article h2{margin-top:24px;clear:both}
 .article h3{clear:both}
@@ -558,7 +558,8 @@ body.cbt-mode .page{max-width:none;margin:0;padding:0;border:0;border-radius:0;b
 
 /* ---------------- structured Hindi notes (.rnote-*) ---------------- */
 .rnote-ch-head{display:flex;align-items:center;justify-content:center;gap:12px;background:linear-gradient(90deg,#e9e5ec,#dfd7e3,#e9e5ec);border:1px solid #cfc4d6;border-radius:10px;padding:10px 16px;margin:0 0 14px;text-align:center}
-.rnote-ch-head h2{margin:0;font-size:19px;color:#2c3e50;letter-spacing:.2px}
+.rnote-ch-head h2{margin:0;padding:0;border:0;font-size:20px;color:#2c3e50;letter-spacing:.2px}
+.rnote-ch-head h2::before{display:none}
 .rnote-sublist{list-style:none;padding:0;margin:8px auto 16px;max-width:340px;display:flex;flex-direction:column;gap:7px}
 .rnote-sublist li{display:flex;align-items:center;gap:10px;font-size:15.5px;font-weight:700;color:#2e3a46}
 .rnote-badge{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;font-size:13px;font-weight:800;color:#1e293b;flex-shrink:0}
