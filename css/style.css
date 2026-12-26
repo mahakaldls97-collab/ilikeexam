@@ -151,11 +151,12 @@ p.lead{color:var(--muted);margin:0 0 18px;font-size:16px}
 .tile{
   display:block;background:linear-gradient(180deg,#fff,#fbfcfe);border:1px solid var(--line);border-left:4px solid var(--orange);
   border-radius:var(--r-s);padding:13px 14px;color:var(--ink);box-shadow:var(--e1);
-  transform:perspective(700px) translateZ(0);transform-style:preserve-3d;
-  transition:transform .2s cubic-bezier(.2,.7,.3,1),box-shadow .2s,border-color .2s
+  transition:transform .18s cubic-bezier(.2,.7,.3,1),box-shadow .18s,border-color .18s,background .18s
 }
-.tile:hover{background:linear-gradient(180deg,#fff,var(--orange-pale));text-decoration:none;box-shadow:var(--e3);transform:perspective(700px) translateY(-5px) rotateX(6deg)}
-.tile:active{transform:perspective(700px) translateY(-1px) rotateX(2deg)}
+.tile:hover{background:linear-gradient(180deg,#fff,var(--orange-pale));text-decoration:none;box-shadow:var(--e3);transform:translateY(-2px)}
+div.tile:hover{transform:none}
+.tile:active{transform:none;box-shadow:var(--e1)}
+.tile .btn{position:relative;z-index:2}
 .tile b{display:block;font-size:15.5px;color:var(--blue-d);font-weight:800}
 .tile .hi{display:block;font-size:13px;color:var(--muted)}
 .tile .meta{display:block;margin-top:9px;font-size:11px;color:var(--muted)}
@@ -172,8 +173,8 @@ h1 .ic.inline{width:27px;height:27px;vertical-align:-6px}
   box-shadow:var(--e2),var(--inset);text-shadow:0 1px 2px rgba(0,0,0,.22);
   transform:perspective(500px);transition:transform .14s,box-shadow .14s,filter .14s
 }
-.btn:hover{color:#fff;text-decoration:none;transform:perspective(500px) translateY(-2px);box-shadow:var(--e3);filter:saturate(1.1)}
-.btn:active{transform:perspective(500px) translateY(1px);box-shadow:var(--e1)}
+.btn:hover{color:#fff;text-decoration:none;transform:translateY(-1px);box-shadow:var(--e3);filter:saturate(1.08)}
+.btn:active{transform:none;box-shadow:var(--e1);filter:brightness(.96)}
 .btn.blue{background:linear-gradient(180deg,var(--blue-l),var(--blue) 55%,var(--blue-d))}
 .btn.ghost{background:#fff;color:var(--blue);border:1px solid var(--line);box-shadow:var(--e1);text-shadow:none}
 .btn.ghost:hover{background:var(--blue-pale)}
