@@ -312,7 +312,6 @@
     D.subjects.forEach(function (x) { x.notes.forEach(function (n) { if (n.id === id) { found = n; s = x; } }); });
     if (!found) return notFound();
     var pages = splitNotePages(found.html);
-    var curPage = 0, showAll = false;
     setTimeout(function () {
       var host = $("#noteBook");
       if (!host) return;
@@ -322,33 +321,11 @@
           if (DRAFT) paintDraftImgs(host);
           return;
         }
-        var bar = '<div class="note-pagebar">' +
-          '<span class="pill">' + (showAll ? "Sab Pages (" + pages.length + ")" : "Page " + (curPage + 1) + " of " + pages.length) + "</span>" +
-          '<button type="button" class="note-pbtn" id="noteModeBtn">' + (showAll ? "📄 Page-by-Page Padho" : "📜 Ek Saath Padho") + "</button>" +
-        "</div>";
-        var body = showAll
-          ? pages.map(function (pg, idx) {
-              return '<div class="note-sheet">' + pg + '<div class="note-sheet-num">Page ' + (idx + 1) + " / " + pages.length + "</div></div>";
-            }).join("")
-          : '<div class="note-sheet">' + pages[curPage] + '<div class="note-sheet-num">Page ' + (curPage + 1) + " / " + pages.length + "</div></div>" +
-            '<div class="note-pager">' +
-              '<button type="button" class="note-pbtn" id="notePrev"' + (curPage === 0 ? " disabled" : "") + ">← Pichla Page</button>" +
-              '<div class="note-pnums">' + pages.map(function (_, idx) {
-                return '<button type="button" class="note-pbtn' + (idx === curPage ? " on" : "") + '" data-np="' + idx + '">' + (idx + 1) + "</button>";
-              }).join("") + "</div>" +
-              '<button type="button" class="note-pbtn" id="noteNext"' + (curPage === pages.length - 1 ? " disabled" : "") + ">Agla Page →</button>" +
-            "</div>";
-        host.innerHTML = bar + body;
+        var body = pages.map(function (pg, idx) {
+          return '<div class="note-sheet">' + pg + '<div class="note-sheet-num">Page ' + (idx + 1) + " / " + pages.length + "</div></div>";
+        }).join("");
+        host.innerHTML = body;
         if (DRAFT) paintDraftImgs(host);
-        $("#noteModeBtn").onclick = function () { showAll = !showAll; paint(); };
-        if (!showAll) {
-          var pv = $("#notePrev"), nx = $("#noteNext");
-          if (pv) pv.onclick = function () { if (curPage > 0) { curPage--; paint(); host.scrollIntoView({ behavior: "smooth", block: "start" }); } };
-          if (nx) nx.onclick = function () { if (curPage < pages.length - 1) { curPage++; paint(); host.scrollIntoView({ behavior: "smooth", block: "start" }); } };
-          Array.prototype.forEach.call(host.querySelectorAll("[data-np]"), function (b) {
-            b.onclick = function () { curPage = +b.getAttribute("data-np"); paint(); host.scrollIntoView({ behavior: "smooth", block: "start" }); };
-          });
-        }
       }
       paint();
     }, 0);
