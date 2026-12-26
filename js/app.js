@@ -328,10 +328,22 @@
         if (DRAFT) paintDraftImgs(host);
       }
       paint();
+      var vs = $("#noteViewsBar");
+      if (vs && window.STATS) {
+        if (window.STATS.enabled()) {
+          window.STATS.recordNoteView(found.id).then(function (n) {
+            if (n != null && vs) vs.innerHTML = '<span class="note-stat-pill live">👁️ ' + window.STATS.formatNum(n) + " logon ne padha</span>";
+          });
+        } else {
+          window.STATS.recordNoteView(found.id);
+          vs.innerHTML = '<span class="note-stat-pill">📖 Read saved</span>';
+        }
+      }
     }, 0);
     return crumb([["#/", "Home"], ["#/subject/" + s.id, s.name], ["#/note/" + found.id, found.title]]) +
       '<article class="article"><h1>' + esc(found.title) + "</h1>" +
       '<p class="lead">' + esc(found.hi) + " · " + found.mins + " min padhai · " + esc(s.name) + "</p>" +
+      '<div class="note-stats-bar" id="noteViewsBar"></div>' +
       '<div id="noteBook"><div class="note-sheet">' + pages[0] + "</div></div>" +
       '<div class="btnrow"><a class="btn" href="#/quiz/' + s.id + '">Is topic ka quiz</a><a class="btn ghost" href="#/subject/' + s.id + '">← ' + esc(s.name) + "</a></div></article>";
   };
@@ -440,9 +452,21 @@
     var best = store.get("best:" + Q.key, null);
     if (!best || score / total > best.score / best.total) store.set("best:" + Q.key, { score: score, total: total });
     var pct = Math.round(score / total * 100);
+    var cutoffPct = window.STATS ? window.STATS.getCutoffPct() : 60;
+    var passed = pct >= cutoffPct;
     $("#qbody").innerHTML = '<div class="result"><div class="score">' + score + "/" + total + "</div>" +
+      '<p style="margin:6px 0"><span class="' + (passed ? "tb-pass-pill" : "tb-fail-pill") + '">' + (passed ? "✓ Cutoff Cleared (" + cutoffPct + "%)" : "Below Cutoff (" + cutoffPct + "%)") + "</span></p>" +
+      '<p id="qRankLine" style="font-size:13.5px;color:var(--muted);margin:4px 0"></p>' +
       "<p>" + (pct >= 80 ? "Shandaar! Topic pakka hai." : pct >= 50 ? "Theek hai — galat prashn dobara padho." : "Koi baat nahi, notes padhke phir try karo.") + "</p>" +
       '<div class="btnrow"><button class="btn" id="qagain">Dobara khelo</button><a class="btn blue" href="#/notes">Notes</a><a class="btn ghost" href="#/quizzes">Aur quiz</a></div></div>';
+    if (window.STATS) {
+      window.STATS.recordTestAttempt(Q.key, score, total).then(function (r) {
+        var rl = $("#qRankLine");
+        if (rl && r && r.remote && r.remote.attempts) {
+          rl.textContent = "🏅 Rank: " + window.STATS.formatNum(r.remote.rank) + " / " + window.STATS.formatNum(r.remote.attempts) + " students";
+        }
+      });
+    }
     $("#qagain").onclick = function () { location.hash = "#/quiz/" + Q.key; };
     Q = null;
   }
@@ -596,21 +620,61 @@
     var finalList = tabList.filter(function (x) { return TB.sub === "all" || x.subId === TB.sub; });
 
     var cards = finalList.length ? finalList.map(function (x) {
+      var st = window.STATS;
+      var att = st ? st.getLocalAttempt(x.key) : null;
       var b = store.get("best:test:" + x.key, null);
-      return '<div class="tb-card">' +
+      if (!att && b) att = { score: b.score, total: b.total, bestScore: b.score, bestTotal: b.total, date: null };
+      var cutoffPct = st ? st.getCutoffPct(x.cutoff) : 60;
+      if (att && att.bestTotal) {
+        var pct = Math.max(0, Math.min(100, Math.round((att.bestScore / att.bestTotal) * 100)));
+        var passed = pct >= cutoffPct;
+        var cls = passed ? "pass" : "fail";
+        var dateTxt = att.date ? "Attempted on " + st.formatDate(att.date) : "Attempted";
+        var rankTxt = (att.remoteRank && att.remoteAttempts)
+          ? ("🏅 " + st.formatNum(att.remoteRank) + "/" + st.formatNum(att.remoteAttempts) + " Rank")
+          : ('<span class="' + (passed ? "tb-pass-pill" : "tb-fail-pill") + '">' + (passed ? "Cutoff Cleared" : "Below Cutoff") + " (" + cutoffPct + "%)</span>");
+        return '<div class="tb-card att" data-testkey="' + esc(x.key) + '" data-score="' + att.bestScore + '" data-total="' + att.bestTotal + '">' +
+          '<div class="tb-card-bg ' + cls + '" style="width:' + pct + '%"></div>' +
+          '<div class="tb-card-top">' +
+            '<div class="tb-card-info">' +
+              '<div class="tb-card-title"><span>' + esc(x.title) + '</span><span class="tb-free">FREE</span></div>' +
+              '<div class="tb-meta-row">' +
+                '<span class="tb-rank-slot">' + rankTxt + "</span>" +
+                "<span>&#128221; " + att.bestScore + "/" + att.bestTotal + " Marks</span>" +
+                "<span>&#9201; " + x.mins + " Mins</span>" +
+              "</div>" +
+            "</div>" +
+            '<div class="tb-btn-row">' +
+              '<a class="tb-outline-btn" href="' + x.href + '">Solution</a>' +
+              '<a class="tb-outline-btn" href="' + x.href + '">Analysis</a>' +
+            "</div>" +
+          "</div>" +
+          '<div class="tb-cutoff-bar" title="Cutoff: ' + cutoffPct + '%">' +
+            '<div class="tb-cutoff-fill ' + cls + '" style="width:' + pct + '%"></div>' +
+            '<span class="tb-cutoff-tick" style="left:' + cutoffPct + '%"></span>' +
+          "</div>" +
+          '<div class="tb-card-foot">' +
+            '<div class="tb-card-links">' +
+              '<button type="button" class="tb-linkbtn tb-syl" data-id="' + esc(x.id) + '">Syllabus</button>' +
+              "<span>" + dateTxt + "</span>" +
+              '<a class="tb-re-arrow" href="' + x.href + '">Reattempt <span class="tb-re-dot">&rarr;</span></a>' +
+            "</div>" +
+            '<button type="button" class="tb-linkbtn tb-share" data-href="' + esc(x.href) + '" data-title="' + esc(x.title) + '">&#128279; Share</button>' +
+          "</div></div>";
+      }
+      return '<div class="tb-card" data-testkey="' + esc(x.key) + '">' +
         '<div class="tb-card-top">' +
           '<div class="tb-card-info">' +
-            '<div class="tb-card-title"><span>' + esc(x.title) + '</span><span class="tb-free">FREE</span>' +
-              (b ? '<span class="tb-done">Best: ' + b.score + "/" + b.total + "</span>" : "") +
-            "</div>" +
+            '<div class="tb-card-title"><span>' + esc(x.title) + '</span><span class="tb-free">FREE</span></div>' +
             '<div class="tb-meta-row">' +
               "<span>&#10067; " + x.qCount + " Questions</span>" +
               "<span>&#128221; " + x.qCount + " Marks</span>" +
               "<span>&#9201; " + x.mins + " Mins</span>" +
-              "<span>&#127991; " + esc(x.subName) + "</span>" +
+              "<span>&#127919; Cutoff " + cutoffPct + "%</span>" +
+              '<span class="tb-att-count"></span>' +
             "</div>" +
           "</div>" +
-          '<a class="tb-start' + (b ? " re" : "") + '" href="' + x.href + '">' + (b ? "Reattempt" : "Start Now") + "</a>" +
+          '<a class="tb-start" href="' + x.href + '">Start Now</a>' +
         "</div>" +
         '<div class="tb-card-foot">' +
           '<div class="tb-card-links">' +
@@ -708,6 +772,20 @@
       $("#tbSylClose").onclick = function () { bg.hidden = true; };
       $("#tbSylOk").onclick = function () { bg.hidden = true; };
       bg.onclick = function (e) { if (e.target === bg) bg.hidden = true; };
+    }
+    if (window.STATS && window.STATS.enabled()) {
+      Array.prototype.forEach.call(main.querySelectorAll(".tb-card[data-testkey]"), function (card) {
+        var tk = card.getAttribute("data-testkey");
+        var sc = card.getAttribute("data-score");
+        var tot = card.getAttribute("data-total");
+        window.STATS.getTestStats(tk, sc !== null ? +sc : null, tot !== null ? +tot : null).then(function (r) {
+          if (!r || !r.attempts) return;
+          var rs = card.querySelector(".tb-rank-slot");
+          if (rs && r.rank) rs.textContent = "🏅 " + window.STATS.formatNum(r.rank) + "/" + window.STATS.formatNum(r.attempts) + " Rank";
+          var ac = card.querySelector(".tb-att-count");
+          if (ac) ac.textContent = "👥 " + window.STATS.formatNum(r.attempts) + " Attempts";
+        });
+      });
     }
   }
 
@@ -1063,6 +1141,9 @@
     var acc = (ok + wrong) ? Math.round(ok / (ok + wrong) * 100) : 0;
     var best = store.get("best:test:" + CBT.key, null);
     if (!best || ok / total > best.score / best.total) store.set("best:test:" + CBT.key, { score: ok, total: total });
+    var cutoffPct = window.STATS ? window.STATS.getCutoffPct() : 60;
+    var scorePct = Math.round(ok / Math.max(1, total) * 100);
+    var passed = scorePct >= cutoffPct;
     var resKey = CBT.key, title = CBT.title, qs = CBT.qs.slice(), ans = CBT.ans.slice(), qTime = CBT.qTime.slice();
     CBT = null;
     document.body.classList.remove("cbt-mode");
@@ -1087,11 +1168,16 @@
       "<h1>" + esc(title) + " — Result &amp; Analysis</h1>" +
       '<div class="cbt-res-cards">' +
         '<div class="cbt-res-card"><b>' + ok + "/" + total + "</b><span>Score</span></div>" +
+        '<div class="cbt-res-card"><b id="cbtRankVal" style="color:' + (passed ? "#1c8a4a" : "#c62828") + '">' + (passed ? "PASS" : "BELOW") + '</b><span id="cbtRankLbl">Cutoff ' + cutoffPct + "%</span></div>" +
         '<div class="cbt-res-card"><b style="color:#1c8a4a">' + ok + "</b><span>Correct</span></div>" +
         '<div class="cbt-res-card"><b style="color:#c62828">' + wrong + "</b><span>Wrong</span></div>" +
         '<div class="cbt-res-card"><b>' + skip + "</b><span>Unattempted</span></div>" +
         '<div class="cbt-res-card"><b>' + acc + "%</b><span>Accuracy</span></div>" +
         '<div class="cbt-res-card"><b>' + cbtFmtMS(used) + "</b><span>Time Taken</span></div>" +
+      "</div>" +
+      '<div class="tb-cutoff-bar" style="height:8px;border-radius:999px;margin:10px 0 14px" title="Cutoff: ' + cutoffPct + '%">' +
+        '<div class="tb-cutoff-fill ' + (passed ? "pass" : "fail") + '" style="width:' + scorePct + '%;border-radius:999px"></div>' +
+        '<span class="tb-cutoff-tick" style="left:' + cutoffPct + '%;height:14px"></span>' +
       "</div>" +
       '<div class="btnrow"><button class="btn blue" id="cbtRetry">Dobara Test Do</button><a class="btn" href="#/testseries">Saari Test Series</a><a class="btn ghost" href="#/">Home</a></div>' +
       "<h2>Detailed Solutions</h2>" +
@@ -1102,6 +1188,15 @@
         '<button type="button" class="chip" data-f="skip">Chhode (' + skip + ")</button>" +
       "</div>" +
       '<div id="cbtSolList">' + solHtml("all") + "</div></div>";
+    if (window.STATS) {
+      window.STATS.recordTestAttempt(resKey, ok, total).then(function (r) {
+        if (r && r.remote && r.remote.attempts) {
+          var rv = $("#cbtRankVal"), rl = $("#cbtRankLbl");
+          if (rv) rv.textContent = window.STATS.formatNum(r.remote.rank) + "/" + window.STATS.formatNum(r.remote.attempts);
+          if (rl) rl.textContent = "All-India Rank";
+        }
+      });
+    }
     $("#cbtRetry").onclick = function () { location.hash = "#/test/" + resKey; route(); };
     Array.prototype.forEach.call(document.querySelectorAll("#cbtSolTabs .chip"), function (ch) {
       ch.onclick = function () {
