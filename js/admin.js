@@ -106,8 +106,9 @@
   /* ---------------- HTML sanitizer (paste + save) ---------------- */
   var KEEP = { P: 1, UL: 1, OL: 1, LI: 1, B: 1, I: 1, U: 1, BR: 1, H2: 2, H3: 2, H4: 2, DL: 1, DT: 1, DD: 1, TABLE: 1, THEAD: 1, TBODY: 1, TR: 1, TH: 1, TD: 1, SUP: 1, SUB: 1, CODE: 1, SMALL: 1 };
   var MAP = { H1: "h3", H5: "h3", H6: "h3", STRONG: "b", EM: "i", STRIKE: "s", FONT: "span", SECTION: "div", ARTICLE: "div", MAIN: "div", HEADER: "div", FOOTER: "div", BLOCKQUOTE: "div", SPAN: "span", DIV: "div" };
-  var DROP = { SVG: 1, VIDEO: 1, AUDIO: 1, IFRAME: 1, OBJECT: 1, EMBED: 1, SCRIPT: 1, STYLE: 1, LINK: 1, META: 1, FORM: 1, INPUT: 1, BUTTON: 1, SELECT: 1, TEXTAREA: 1, CANVAS: 1, NOSCRIPT: 1, PICTURE: 1, SOURCE: 1 };
-  var CLS = { box: 1, notice: 1, kv: 1, pagebreak: 1, "img-left": 1, "img-center": 1, "img-right": 1, "img-full": 1 };
+  var DROP = { VIDEO: 1, AUDIO: 1, IFRAME: 1, OBJECT: 1, EMBED: 1, SCRIPT: 1, STYLE: 1, LINK: 1, META: 1, FORM: 1, INPUT: 1, BUTTON: 1, SELECT: 1, TEXTAREA: 1, CANVAS: 1, NOSCRIPT: 1, PICTURE: 1, SOURCE: 1 };
+  var CLS = { box: 1, notice: 1, kv: 1, pagebreak: 1, tb: 1, "img-left": 1, "img-center": 1, "img-right": 1, "img-full": 1 };
+  function isAllowedClass(k) { return !!CLS[k] || /^rnote-[a-z0-9-]+$/.test(k); }
   function safeWidth(w) {
     w = String(w || "").trim();
     if (/^\d{1,3}(?:\.\d+)?%$/.test(w)) {
@@ -230,6 +231,17 @@
         if (c.nodeType === 3) { out.appendChild(document.createTextNode(c.nodeValue.replace(/\u00a0/g, " "))); continue; }
         if (c.nodeType !== 1) continue;
         var tag = c.tagName.toUpperCase();
+        if (tag === "SVG") {
+          var sg = c.cloneNode(true);
+          Array.prototype.forEach.call(sg.querySelectorAll("script,foreignObject"), function (bad) { bad.parentNode.removeChild(bad); });
+          var all = [sg].concat(Array.prototype.slice.call(sg.querySelectorAll("*")));
+          all.forEach(function (n) {
+            Array.prototype.slice.call(n.attributes || []).forEach(function (at) {
+              if (/^on/i.test(at.name)) n.removeAttribute(at.name);
+            });
+          });
+          out.appendChild(sg); continue;
+        }
         if (DROP[tag]) { dropped.other++; continue; }
         if (tag === "A") {
           var href = safeHref(c.getAttribute("href"));
@@ -255,7 +267,7 @@
         if (tag === "S" || tag === "STRIKE") keepTag = "s";
         if (!keepTag) { walk(c, out); continue; }
         /* class sirf whitelist wale hi chalte hain; div bina class = p */
-        var cls = String(c.className || "").split(/\s+/).filter(function (k) { return CLS[k]; });
+        var cls = String(c.className || "").split(/\s+/).filter(isAllowedClass);
         if (keepTag === "div") keepTag = cls.length ? "div" : "p";
         if (keepTag === "span") {
           var sp = document.createElement("span");
@@ -275,7 +287,7 @@
     walk(host, box);
     /* khaali paragraph / nesting cleanup */
     Array.prototype.forEach.call(box.querySelectorAll("p"), function (p) {
-      if (!p.textContent.trim() && !p.querySelector("br,img")) p.parentNode.removeChild(p);
+      if (!p.textContent.trim() && !p.querySelector("br,img,svg")) p.parentNode.removeChild(p);
       if (p.querySelector("p,ul,ol,table,div")) { /* block ke andar block */ }
     });
     return { html: box.innerHTML.replace(/\s*\n\s*/g, "\n").trim(), dropped: dropped };
