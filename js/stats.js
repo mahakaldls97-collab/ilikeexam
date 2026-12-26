@@ -11,8 +11,8 @@
    ============================================================ */
 (function () {
   var CFG = window.ILE_STATS_CONFIG = Object.assign({
-    supabaseUrl: "",       // e.g. "https://abcxyz.supabase.co"
-    supabaseAnonKey: "",   // Supabase -> Project Settings -> API -> anon public key
+    supabaseUrl: "https://uudejykstehzbewbdbes.supabase.co",
+    supabaseAnonKey: "sb_publishable_hwjGRsmCXM8jjIdaBFyYFQ_sX8lDw9Y",
     defaultCutoffPct: 60   // Default cutoff % (60% = 6/10 marks)
   }, window.ILE_STATS_CONFIG || {});
 
@@ -91,13 +91,14 @@
   function rpc(fn, body) {
     if (!enabled() || typeof fetch !== "function") return Promise.resolve(null);
     var url = CFG.supabaseUrl.replace(/\/+$/, "") + "/rest/v1/rpc/" + fn;
+    var headers = {
+      "Content-Type": "application/json",
+      "apikey": CFG.supabaseAnonKey
+    };
+    if (/^eyJ/.test(CFG.supabaseAnonKey)) headers["Authorization"] = "Bearer " + CFG.supabaseAnonKey;
     return fetch(url, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "apikey": CFG.supabaseAnonKey,
-        "Authorization": "Bearer " + CFG.supabaseAnonKey
-      },
+      headers: headers,
       body: JSON.stringify(body || {})
     }).then(function (r) {
       if (!r.ok) return null;
